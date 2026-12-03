@@ -362,7 +362,7 @@ static void help(void){
 #ifdef SPORTS_WIRELESS_GROUND
     puts("# SPORTS_GROUND / Pico W / Wi-Fi AP PicoSports. Handheld joins automatically.");
     puts("# Short SW: select, calibrate, or bowl. Hold SW 1s: menu/cancel. Watch VGA cues.");
-    puts("# DIAG: Wi-Fi/UDP counters and last received joystick values.");
+    puts("# DIAG: Wi-Fi/UDP counters, VGA activity, and last received joystick values.");
 #endif
     puts("# PICO SPORTS: USB terminal controls the VGA menus. W/S then Enter, or 1-5.");
     puts("# 1 BOWLING | 2 BASKETBALL (coming soon) | 3 CUP PONG (coming soon) | 4 SETTINGS | 5 QUIT");
@@ -391,6 +391,9 @@ static void command(const char *input){
 #ifdef SPORTS_WIRELESS_GROUND
     if(!strcmp(line,"DIAG")){
         radio_debug_print();
+#if defined(PICO_ON_DEVICE) && PICO_ON_DEVICE
+        vga_debug_print();
+#endif
         printf("# REMOTE connected=%u x=%lu y=%lu clicks=%lu holds=%lu imu=%u calibrated=%u\n",
                remote_connected,(unsigned long)remote_packet.joy_x,(unsigned long)remote_packet.joy_y,
                (unsigned long)remote_packet.select_count,(unsigned long)remote_packet.menu_count,

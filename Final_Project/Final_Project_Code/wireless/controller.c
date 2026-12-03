@@ -109,6 +109,8 @@ int main(void){
             radio_send(&packet);send_at=now+20000;
         }
         if(now>=debug_at&&stdio_usb_connected()){
+            puts("# SPORTS_CONTROLLER / Pico W / handheld IMU and joystick");
+            printf("# IMU init: %s\n",imu_init_report());
             radio_debug_print();
             mutex_enter_blocking(&guard);WirePacket snapshot=shared;mutex_exit(&guard);
             printf("# INPUT x=%lu y=%lu sw=%u clicks=%lu holds=%lu imu=%lu calibrated=%lu\n",

@@ -39,6 +39,7 @@ int isAlive(short x, short y) ;
 
 // VGA init -- Do this before any other libraries
 void initVGA(void) ;
+void vga_debug_print(void);
 
 // ========================
 // sync signals from DMA channel to thread

@@ -9,6 +9,7 @@
 typedef struct { float a[3], g[3]; uint8_t near_rail; } ImuReading;
 typedef struct { float a[3], g[3]; } ImuBias;
 bool imu_init(void);
+const char *imu_init_report(void);
 bool imu_read(ImuReading *reading);
 // Keep level, stationary, +Z up. Single-pose offset estimate, not scale calibration.
 bool imu_calibrate(ImuBias *bias);

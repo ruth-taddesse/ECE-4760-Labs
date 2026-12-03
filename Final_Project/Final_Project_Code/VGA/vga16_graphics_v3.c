@@ -4,6 +4,7 @@
 #include "hardware/pio.h"
 #include "hardware/dma.h"
 #include "hardware/sync.h"
+#include "hardware/clocks.h"
 // Our assembled programs:
 // Each gets the name <pio_filename.pio.h>
 #include "hsync.pio.h"
@@ -118,6 +119,7 @@ int    start_flag_array[4] __attribute__ ((aligned (16)));
 
 // DMA sets this when it is time to draw
 volatile int start_flag = 0 ;
+static int video_dma_channel = -1;
 // used to signal buffer type to thread
 int buffer_type ;
 
@@ -247,6 +249,7 @@ void initVGA() {
     // draw_chan sets the current drawing buffer
     // start_chan signals the draw thread to start drawing
     int rgb_data_chan = dma_claim_unused_channel(true); //data
+    video_dma_channel = rgb_data_chan;
     int set_disp_chan = dma_claim_unused_channel(true); // reset pointer to current displqy
     int set_draw_chan = dma_claim_unused_channel(true); // 
     int set_start_chan = dma_claim_unused_channel(true); // 
@@ -353,6 +356,27 @@ void initVGA() {
 /////////////////////////////////////////////////////////////////////////////////////////////////////
 // ============================== Drawing routines  =================================================
 /////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void vga_debug_print(void) {
+    // Observe actual pad levels, including when PIO owns the pin. A 40 ms window
+    // spans more than two VGA frames; this is a diagnostic, not a timing instrument.
+    unsigned h_edges=0,v_edges=0;
+    bool h=gpio_get(HSYNC),v=gpio_get(VSYNC);
+    uint32_t before=dma_hw->ch[video_dma_channel].transfer_count;
+    uint64_t end=time_us_64()+40000;
+    while(time_us_64()<end){
+        bool next_h=gpio_get(HSYNC),next_v=gpio_get(VSYNC);
+        h_edges+=next_h!=h;v_edges+=next_v!=v;h=next_h;v=next_v;
+    }
+    printf("# VGA sys_khz=%lu buffer_mode=%d pio0_enabled=0x%lx sync_edges_40ms H=%u V=%u pins GP16/17 func=%u/%u\n",
+           (unsigned long)(clock_get_hz(clk_sys)/1000),buffer_type,
+           (unsigned long)(pio0->ctrl&7),h_edges,v_edges,
+           (unsigned)gpio_get_function(HSYNC),(unsigned)gpio_get_function(VSYNC));
+    printf("# VGA rgb_dma=%d busy=%u remaining=%lu->%lu pio_pc H=%u V=%u RGB=%u\n",
+           video_dma_channel,dma_channel_is_busy(video_dma_channel),
+           (unsigned long)before,(unsigned long)dma_hw->ch[video_dma_channel].transfer_count,
+           pio_sm_get_pc(pio0,0),pio_sm_get_pc(pio0,1),pio_sm_get_pc(pio0,2));
+}
 
 // A function for drawing a pixel with a specified color.
 // Note that because information is passed to the PIO state machines through

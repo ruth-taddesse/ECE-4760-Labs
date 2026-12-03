@@ -53,6 +53,9 @@ Pico SDK tools already installed under your user profile.
    **Waiting for controller** means no recent valid controller packets have arrived.
 
 Upload one board at a time so you can identify the intended BOOTSEL drive.
+Match roles to the attached hardware, not a remembered USB port name: port names
+can change when boards move between hub sockets. The VGA-wired board must report
+`SPORTS_GROUND`; the IMU/joystick board must report `SPORTS_CONTROLLER`.
 The **Run Project** task builds the pair and uploads `SPORTS_GROUND.uf2` to the
 connected VGA board. **Run Wireless Controller** uploads `SPORTS_CONTROLLER.uf2`
 to the connected handheld. Connect only the intended board when using these tasks.
@@ -122,6 +125,20 @@ save or modify the training CSV files.
 
 ### Joystick/link troubleshooting
 
+Treat the wireless link and IMU as separate checks. **Waiting for controller**
+means no recent valid status packet; it does not establish an IMU wiring fault.
+With the current ground firmware, an offline controller displays **IMU status
+unknown**. **IMU unavailable** while linked means the handheld's sensor initialization
+failed. The IMU and joystick must be attached to the handheld, not the VGA board.
+
+If the ground station rejects `DIAG` as an unknown command, it is running older
+firmware than these instructions. Rebuild and flash both role-specific UF2s above.
+The controller repeats `IMU init:` with the failed I2C step (or successful register
+readback), so a startup error remains visible when Serial Monitor opens later.
+On a failed address probe it also checks 0x69 and records the SDA/SCL levels.
+These are startup snapshots, not live line measurements.
+After correcting sensor wiring, reboot the handheld: initialization runs once at boot.
+
 `SPORTS_GROUND` reads the joystick from the handheld's packets, not from its own
 ADC pins. A joystick wired to the VGA board will not control this wireless build.
 The handheld must run `SPORTS_CONTROLLER.uf2`. An absent IMU does not prevent
@@ -130,6 +147,11 @@ wireless menu navigation; calibration and throwing still require the IMU.
 On the ground station, enter `DIAG` in Serial Monitor. `rx_ok` counts accepted
 packets, `rejected` counts packets with the wrong sender/port/format, and `stale`
 counts duplicates or old sessions. `rx_age_ms=-1` means none has been accepted.
+The ground station also prints `VGA` diagnostics: a 40 ms observation of GP16/17
+sync transitions, the system clock, enabled VGA PIO state machines, and pixel-DMA
+progress. Roughly 2500 HSync transitions and 4-6 VSync transitions indicate sync
+activity at the Pico pads; this does not verify the cable or monitor input.
+This explicit diagnostic pauses radio polling for approximately 40 ms.
 The `REMOTE` line shows the last accepted X/Y and button counters; these readings
 are historical when `connected=0`. `tx_ok` means the network stack accepted a
 send; it does not prove delivery to the other board.

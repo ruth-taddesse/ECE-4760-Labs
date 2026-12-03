@@ -8,6 +8,8 @@
 #include <math.h>
 #include <stdio.h>
 static char calibration_report[512];
+static char init_report[192];
+const char *imu_init_report(void) { return init_report; }
 const char *imu_calibration_report(void) { return calibration_report; }
 static bool read_regs(uint8_t reg, uint8_t *bytes, unsigned n) {
     return i2c_write_timeout_us(I2C_CHAN, ADDRESS, &reg, 1, true, 1000) == 1 &&
@@ -17,21 +19,54 @@ static bool write_reg(uint8_t reg, uint8_t value) {
     uint8_t bytes[] = {reg, value};
     return i2c_write_timeout_us(I2C_CHAN, ADDRESS, bytes, 2, false, 1000) == 2;
 }
+static bool init_write(uint8_t reg, uint8_t value) {
+    if (write_reg(reg, value)) return true;
+    snprintf(init_report, sizeof(init_report),
+             "I2C write failed: address 0x%02x register 0x%02x; check SDA GP%d / SCL GP%d / power",
+             ADDRESS, reg, SDA_PIN, SCL_PIN);
+    return false;
+}
 bool imu_init(void) {
     i2c_init(I2C_CHAN, I2C_BAUD_RATE);
     gpio_set_function(SDA_PIN, GPIO_FUNC_I2C);
     gpio_set_function(SCL_PIN, GPIO_FUNC_I2C);
     gpio_pull_up(SDA_PIN); gpio_pull_up(SCL_PIN);
     uint8_t who;
-    if (!read_regs(0x75, &who, 1) || who != 0x68 || !write_reg(0x6b, 0x80)) return false;
+    if (!read_regs(0x75, &who, 1)) {
+        uint8_t reg=0x75, alternate_who=0;
+        bool alternate=i2c_write_timeout_us(I2C_CHAN, 0x69, &reg, 1, true, 1000)==1 &&
+            i2c_read_timeout_us(I2C_CHAN, 0x69, &alternate_who, 1, false, 1000)==1;
+        if (alternate) {
+            snprintf(init_report, sizeof(init_report),
+                     "No reply at 0x68; device at 0x69 WHO_AM_I=0x%02x; connect IMU AD0 to GND and reboot",
+                     alternate_who);
+        } else {
+            snprintf(init_report, sizeof(init_report),
+                     "No reply at 0x68 or 0x69 (%u Hz); idle SDA GP%d=%u SCL GP%d=%u (expected 1/1); check signal contacts and sensor power",
+                     (unsigned)I2C_BAUD_RATE, SDA_PIN, (unsigned)gpio_get(SDA_PIN), SCL_PIN, (unsigned)gpio_get(SCL_PIN));
+        }
+        return false;
+    }
+    if (who != 0x68) {
+        snprintf(init_report, sizeof(init_report), "Unexpected WHO_AM_I=0x%02x (expected 0x68)", who);
+        return false;
+    }
+    if (!init_write(0x6b, 0x80)) return false;
     sleep_ms(100);
     // 1 kHz / 10 = 100 Hz, ~44/42 Hz accel/gyro low-pass bandwidth.
-    if (!write_reg(0x6b, 1) || !write_reg(0x1a, 3) || !write_reg(0x19, 9) ||
-        !mpu6050_set_gyro_range(2000) || !write_reg(0x1c, 0x10)) return false;
+    // Keep every transaction bounded: a stalled sensor must not block Wi-Fi startup.
+    if (!init_write(0x6b, 1) || !init_write(0x1a, 3) || !init_write(0x19, 9) ||
+        !init_write(0x1b, 0x18) || !init_write(0x1c, 0x10)) return false;
     sleep_ms(100);
     uint8_t config[4];
-    return read_regs(0x19, config, 4) && config[0] == 9 && config[1] == 3 &&
-           config[2] == 0x18 && config[3] == 0x10;
+    if (!read_regs(0x19, config, 4)) {
+        snprintf(init_report, sizeof(init_report), "I2C configuration readback failed at 0x%02x", ADDRESS);
+        return false;
+    }
+    bool ok=config[0] == 9 && config[1] == 3 && config[2] == 0x18 && config[3] == 0x10;
+    snprintf(init_report, sizeof(init_report), "%s; registers 0x19..0x1c=[%02x %02x %02x %02x]",
+             ok ? "MPU6050 ready" : "Configuration mismatch",config[0],config[1],config[2],config[3]);
+    return ok;
 }
 bool imu_read(ImuReading *r) {
     uint8_t bytes[14];
