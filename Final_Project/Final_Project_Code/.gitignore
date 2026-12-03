@@ -5,6 +5,10 @@ throw_data/
 data/
 analysis/
 .venv/
-!.vscode/*
+!.vscode/
+.vscode/*
+!.vscode/tasks.json
+!.vscode/c_cpp_properties.json
 VGA_Previews
 build_wireless/
+build_demos/

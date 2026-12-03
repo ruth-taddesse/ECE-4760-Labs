@@ -25,6 +25,8 @@ class WirelessTests(unittest.TestCase):
     def test_ordering(self):
         self.assertTrue(lib.wire_newer(2,1));self.assertFalse(lib.wire_newer(1,1))
         self.assertFalse(lib.wire_newer(1,2));self.assertTrue(lib.wire_newer(0,0xffffffff))
+    def test_full_wireless_match_and_duplicate_results(self):
+        self.assertEqual(lib.test_remote_match(),0)
     def test_ground_state_recovery(self):
         self.assertEqual(lib.test_remote(),0)
     def test_joystick_without_imu_and_after_disconnect(self):

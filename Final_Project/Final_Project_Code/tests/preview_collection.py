@@ -37,9 +37,9 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     library = OUT / ("collection_native.dylib" if sys.platform == "darwin" else "collection_native.so")
     subprocess.run([os.environ.get("CC", "cc"), "-shared", "-fPIC", "-O2",
-                    "-I" + str(ROOT / "tests/stubs"), "-I" + str(ROOT),
+                    "-I" + str(ROOT / "tests/stubs"), "-I" + str(ROOT/"src"), "-I" + str(ROOT/"demos/throw_collection"),
                     str(ROOT / "tests/collection_native.c"),
-                    *(str(ROOT / name) for name in ("bowling.c", "basketball.c", "cup_pong.c")),
+                    *(str(ROOT / name) for name in ("demos/throw_collection/bowling.c", "demos/throw_collection/basketball.c", "demos/throw_collection/cup_pong.c")),
                     "-lm", "-o", str(library)], check=True)
     lib = ctypes.CDLL(str(library))
     lib.collection_render.argtypes = [ctypes.c_int, ctypes.c_uint, ctypes.c_int, ctypes.c_int]

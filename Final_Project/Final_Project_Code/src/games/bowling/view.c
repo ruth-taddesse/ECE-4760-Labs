@@ -1,0 +1,169 @@
+#include "view.h"
+#include "ui/draw.h"
+#include "pico/stdlib.h"
+#include <stdio.h>
+#include <math.h>
+
+#define CAMERA_CENTER_X 320
+#define CAMERA_X_SCALE 190.0f
+#define CAMERA_Y_SCALE 145.0f
+#define CAMERA_DEPTH 0.38f
+#define FOUL_LINE_Y (438-BOTTOM_SAFE_MARGIN)
+#define PIN_RACK_X_SCALE 50.0f
+#define PIN_RACK_FRONT_Y 201
+#define PIN_RACK_ROW_GAP 13
+static float perspective(float y){return 1.0f/(1.0f+CAMERA_DEPTH*y);}
+static int sx(float x,float y){return CAMERA_CENTER_X+(int)lroundf(x*CAMERA_X_SCALE*perspective(y));}
+static int sy(float y){return FOUL_LINE_Y-(int)lroundf(y*CAMERA_Y_SCALE*perspective(y));}
+static int pin_row(int index){
+    int row=0;while(index>=row+1){index-=row+1;row++;}return row;
+}
+char bowling_roll_mark(const BowlGame *g,int f,int b){
+    int n=g->rolls[f][b];if(n<0)return ' ';
+    if(b==1&&g->rolls[f][0]<10&&g->rolls[f][0]+n==10)return '/';
+    if(f==9&&b==2&&g->rolls[f][0]==10&&g->rolls[f][1]<10&&g->rolls[f][1]+n==10)return '/';
+    return n==10?'X':n==0?'-':(char)('0'+n);
+}
+static void draw_scorecard(const BowlGame *g){
+    for(int f=0;f<10;f++){
+        int x=20+f*60;char text[12];
+        bool active=!g->over&&(unsigned)f==g->frame;
+        drawRect(x,52,60,44,active?BLUE:LIGHT_BLUE);
+        snprintf(text,sizeof(text),"%d",f+1);ui_label(x+3,55,BLUE,text);
+        snprintf(text,sizeof(text),"%c%c%c",bowling_roll_mark(g,f,0),bowling_roll_mark(g,f,1),f==9?bowling_roll_mark(g,f,2):' ');
+        ui_label(x+30,55,BLACK,text);
+        if(g->cumulative[f]>=0)snprintf(text,sizeof(text),"%d",g->cumulative[f]);
+        else snprintf(text,sizeof(text),"--");
+        ui_label(x+23,79,active?BLUE:BLACK,text);
+    }
+}
+void draw_bowling(const AppState *d){
+    char text[100];
+    float elapsed=(float)(time_us_64()-d->animation_start)/1000000.0f;
+    bool complete=d->has_shot&&elapsed>=d->path.duration;
+    const BowlGame *shown=d->has_shot&&!complete?&d->before_roll:&d->game;
+    clearLowFrame(0,WHITE);
+    ui_title(24,10,BLUE,"BOWLING");
+    ui_label(418,14,BLUE,"MENU / SETTINGS / QUIT");
+    ui_label(418,28,BLACK,"NEWGAME / SCORE via USB");
+    snprintf(text,sizeof(text),"Frame %u / Roll %u",shown->frame+1,shown->ball+1);
+    ui_label(200,14,BLUE,shown->over?"GAME COMPLETE":text);
+    snprintf(text,sizeof(text),"Score %u",shown->total);ui_label(200,28,BLUE,text);
+    draw_scorecard(shown);
+    const char *status="";char color=BLUE;
+    switch(d->state){
+        case NEED_CAL:status="Controller flat, +Z up. Click SW or type CAL.";break;
+        case READY:status="READY: SW/Enter to bowl. Hold SW for menu.";break;
+        case CALIBRATING:status="KEEP STILL / +Z UP";break;
+        case COUNTDOWN:snprintf(text,sizeof(text),"GET READY  %u",d->countdown);status=text;break;
+        case RECORDING:status=d->phase==1?"THROW NOW":"HOLD STILL";color=d->phase==1?MED_GREEN:BLUE;break;
+        case PLAYING:break;
+        case BAD_CAPTURE:status="PLEASE TRY AGAIN";color=RED;break;
+        case SENSOR_ERROR:status="CHECK IMU WIRING";color=RED;break;
+    }
+    if(shown->over)status="GAME OVER: SW/Enter or NEWGAME to play again.";
+    else if(d->state==PLAYING)status=complete?"Roll complete. SW/Enter for the next roll.":"BALL IN PLAY / wait for pins to settle";
+    ui_label(26,38,color,status);
+    drawHLine(24,104,592,LIGHT_BLUE);
+    ui_label(232,112,BLUE,"PLAYER VIEW / PIN DECK");
+    // A dark back wall keeps the separated white pin silhouettes visible.
+    fillRect(190,124,260,80,DARK_BLUE);
+    // Fill trapezoid row by row: boards converge toward the far pin deck.
+    for(int row=sy(BOWL_LENGTH);row<=FOUL_LINE_Y;row++){
+        float distance=FOUL_LINE_Y-row;
+        float y=distance/(CAMERA_Y_SCALE-CAMERA_DEPTH*distance);
+        int left=sx(-BOWL_HALF_WIDTH,y),right=sx(BOWL_HALF_WIDTH,y);
+        int gutter=(int)(12*perspective(y));
+        drawHLine(left-gutter,row,right-left+2*gutter+1,DARK_BLUE);
+        drawHLine(left,row,right-left+1,ORANGE);
+    }
+    for(int board=0;board<=16;board++){
+        float x=-BOWL_HALF_WIDTH+board*0.2f;
+        drawLine(sx(x,0),sy(0),sx(x,BOWL_LENGTH),sy(BOWL_LENGTH),DARK_ORANGE);
+    }
+    drawLine(sx(-BOWL_HALF_WIDTH,0),sy(0),sx(-BOWL_HALF_WIDTH,BOWL_LENGTH),sy(BOWL_LENGTH),WHITE);
+    drawLine(sx(BOWL_HALF_WIDTH,0),sy(0),sx(BOWL_HALF_WIDTH,BOWL_LENGTH),sy(BOWL_LENGTH),WHITE);
+    drawHLine(sx(-BOWL_HALF_WIDTH,0),FOUL_LINE_Y,sx(BOWL_HALF_WIDTH,0)-sx(-BOWL_HALF_WIDTH,0)+1,BLUE);
+    for(int i=-3;i<=3;i++){
+        int x=sx(i*.32f,1.3f),y=sy(1.3f);
+        drawLine(x-3,y+4,x,y-3,BLUE);drawLine(x,y-3,x+3,y+4,BLUE);
+    }
+    unsigned last=0;
+    if(d->has_shot){
+        while(last+1<d->path.count&&d->path.points[last+1].t<=elapsed)last++;
+        for(unsigned i=1;i<=last;i++){
+            const BowlPoint *a=&d->path.points[i-1],*b=&d->path.points[i];
+            drawLine(sx(a->x,a->y),sy(a->y),sx(b->x,b->y),sy(b->y),YELLOW);
+        }
+    }
+    const BowlPinFrame *pin_frame=NULL,*next_pin_frame=NULL;
+    float pin_blend=0;
+    if(d->has_shot&&d->path.pin_frames&&elapsed>=d->path.pins[0].t){
+        unsigned f=0;
+        while(f+1<d->path.pin_frames&&d->path.pins[f+1].t<=elapsed)f++;
+        pin_frame=&d->path.pins[f];
+        if(f+1<d->path.pin_frames){
+            next_pin_frame=&d->path.pins[f+1];
+            pin_blend=fminf(1,(elapsed-pin_frame->t)/(next_pin_frame->t-pin_frame->t));
+        }
+    }
+    // The collision model retains physical pin coordinates. For the small VGA
+    // display, exaggerate rack depth and spacing so the four rows remain legible.
+    // Draw far rows first so nearer pins correctly cover farther pins.
+    for(int i=9;i>=0;i--){
+        unsigned rack=d->has_shot?d->path.standing:d->game.standing;
+        if(!(rack&(1u<<i)))continue;
+        float x,y;bowl_pin(i,&x,&y);
+        int row=pin_row(i);
+        int px=CAMERA_CENTER_X+(int)lroundf(x*PIN_RACK_X_SCALE*DISPLAY_X_CORRECTION);
+        int py=PIN_RACK_FRONT_Y-row*PIN_RACK_ROW_GAP;
+        bool down=pin_frame&&(pin_frame->down&(1u<<i));
+        if(pin_frame){
+            float nx=pin_frame->x[i],ny=pin_frame->y[i];
+            if(next_pin_frame){nx+=(next_pin_frame->x[i]-nx)*pin_blend;ny+=(next_pin_frame->y[i]-ny)*pin_blend;}
+            if(fabsf(nx)>2.0f||ny>7.8f||ny<5.0f)continue;
+            px+=(int)lroundf((nx-x)*PIN_RACK_X_SCALE*DISPLAY_X_CORRECTION);
+            py-=(int)lroundf((ny-y)*PIN_RACK_ROW_GAP/0.476314f);
+        }
+        char pin_color=down?RED:WHITE;
+        if(down){
+            // Fallen pins slide on the deck as short horizontal silhouettes.
+            fillRect(px-10,py-7,20,6,pin_color);
+            ui_fill_circle(px-10,py-4,4,pin_color);
+            ui_fill_circle(px+10,py-4,3,pin_color);
+            continue;
+        }
+        ui_fill_circle(px,py-3,5,pin_color);
+        ui_fill_circle(px,py-8,6,pin_color);
+        fillRect(px-2,py-16,5,9,pin_color);
+        ui_fill_circle(px,py-19,4,pin_color);
+        drawHLine(px-2,py-14,5,RED);
+        drawHLine(px-2,py-13,5,RED);
+    }
+    float x=d->has_shot?d->path.points[last].x:d->tuning.start_x;
+    float y=d->has_shot?d->path.points[last].y:0;
+    int r=(int)lroundf(BOWL_BALL_RADIUS*CAMERA_X_SCALE*perspective(y));
+    int bx=sx(x,y),by=sy(y)-r;
+    ui_fill_circle(bx,by,r,BLUE);
+    ui_fill_circle(bx-(int)lroundf(r*DISPLAY_X_CORRECTION/3),by-r/3,r/5,CYAN);
+    if(complete){
+        fillRect(190,106,330,17,WHITE);
+        if(d->path.knocked){
+            const BowlGame *before=&d->before_roll;
+            char mark=bowling_roll_mark(&d->game,(int)before->frame,(int)before->ball);
+            bool strike=mark=='X',spare=mark=='/';
+            snprintf(text,sizeof(text),"%s%u PINS DOWN",strike?"STRIKE! ":spare?"SPARE! ":"",d->path.knocked);
+        }
+        else snprintf(text,sizeof(text),"%s",d->path.gutter?"GUTTER":d->path.stopped?"BALL STOPPED":"MISSED PINS");
+        ui_label(232,112,BLUE,text);
+    }
+    if(d->has_shot){
+        snprintf(text,sizeof(text),"%s / Power %.2f / Hook %+.2f",bowl_labels[d->shot.label],d->shot.power,d->shot.hook);
+        ui_label(14,446-BOTTOM_SAFE_MARGIN,BLUE,text);
+    }else ui_label(14,446-BOTTOM_SAFE_MARGIN,BLUE,"Start with the same grip used for your training throws.");
+    snprintf(text,sizeof(text),"Samples %u / I2C %u / gaps %u / rail %u",d->samples,d->errors,d->missed,d->rail);
+    ui_label(350,446-BOTTOM_SAFE_MARGIN,BLACK,text);
+    if(shown->over)snprintf(text,sizeof(text),"Final score: %u / 300. Press SW/Enter to start a new game.",shown->total);
+    else snprintf(text,sizeof(text),"%sframe %u / roll %u / %u pins standing",d->has_shot&&!complete?"Playing: ":"Next: ",shown->frame+1,shown->ball+1,(unsigned)__builtin_popcount(shown->standing));
+    ui_label(14,460-BOTTOM_SAFE_MARGIN,BLUE,text);
+}

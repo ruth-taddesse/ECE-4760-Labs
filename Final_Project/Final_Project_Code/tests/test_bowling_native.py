@@ -1,16 +1,17 @@
 """Exercise the actual C classifier/physics, replay recorded throws, render actual UI calls.
-Build bowling_native.dll with the command in BOWLING_DEMO.md first.
+Build the native library with python3 tests/preview_bowling.py first.
 """
 import csv
 import ctypes as C
 import json
 import math
+import random
 from pathlib import Path
 import sys
 import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
-sys.path.insert(0,str(ROOT/'host'))
+sys.path.insert(0,str(ROOT/'tools'))
 from train_bowling import extract, CATEGORIES
 
 F3=C.c_float*3
@@ -22,8 +23,15 @@ class Tuning(C.Structure):
     _fields_=[(k,C.c_float) for k in ['start_x','aim_deg','speed_gain','hook_gain','friction','hook_start','randomness']]
 class Point(C.Structure):
     _fields_=[(k,C.c_float) for k in ['x','y','t']]
+class PinFrame(C.Structure):
+    _fields_=[('t',C.c_float),('x',C.c_float*10),('y',C.c_float*10),('down',C.c_uint)]
 class PathResult(C.Structure):
-    _fields_=[('points',Point*1600),('count',C.c_uint),('pin',C.c_int),('gutter',C.c_bool),('stopped',C.c_bool),('speed',C.c_float),('hook_accel',C.c_float)]
+    _fields_=[('points',Point*1600),('count',C.c_uint),('pin',C.c_int),('gutter',C.c_bool),('stopped',C.c_bool),('speed',C.c_float),('hook_accel',C.c_float),('pins',PinFrame*48),('pin_frames',C.c_uint),('knocked',C.c_uint),('duration',C.c_float),('standing',C.c_uint)]
+
+class Game(C.Structure):
+    _fields_=[('rolls',(C.c_int*3)*10),('cumulative',C.c_int*10),
+              ('frame',C.c_uint),('ball',C.c_uint),('standing',C.c_uint),('total',C.c_uint),
+              ('over',C.c_bool),('initialized',C.c_bool)]
 
 lib=C.CDLL(str(ROOT/'build/bowling_native.dll'))
 lib.bowl_defaults.restype=Tuning
@@ -34,6 +42,17 @@ lib.bowl_simulate.argtypes=[C.POINTER(Shot),C.POINTER(Tuning),C.c_uint,C.POINTER
 lib.bowl_set.argtypes=[C.POINTER(Tuning),C.c_char_p,C.c_float];lib.bowl_set.restype=C.c_bool
 lib.test_render.argtypes=[C.POINTER(Shot),C.POINTER(Tuning),C.c_uint,C.c_float]
 lib.test_render.restype=C.POINTER(C.c_ubyte)
+
+lib.bowl_game_reset.argtypes=[C.POINTER(Game)]
+lib.bowl_game_record.argtypes=[C.POINTER(Game),C.c_uint];lib.bowl_game_record.restype=C.c_bool
+lib.bowl_simulate_rack.argtypes=[C.POINTER(Shot),C.POINTER(Tuning),C.c_uint,C.c_uint,C.POINTER(PathResult)]
+def game_new():
+    g=Game();lib.bowl_game_reset(C.byref(g));return g
+def game_roll(g,n):
+    bits=[i for i in range(10) if g.standing&(1<<i)]
+    if n>len(bits):raise AssertionError('More pins than standing')
+    assert lib.bowl_game_record(C.byref(g),sum(1<<i for i in bits[:n]))
+
 
 def classify(rows):
     f=Features();lib.bowl_features_reset(C.byref(f))
@@ -51,6 +70,76 @@ def simulate(shot,tuning=None,seed=42):
     return result
 
 class BowlingTests(unittest.TestCase):
+    def test_game_known_scores(self):
+        for rolls,expected in [([10]*12,300),([5,5]*10+[5],150),([9,0]*10,90),([0]*20,0),
+                               ([10,7,3,9,0,10,0,8,8,2,0,6,10,10,10,8,1],167)]:
+            g=game_new()
+            for n in rolls:game_roll(g,n)
+            self.assertTrue(g.over);self.assertEqual(g.total,expected)
+            self.assertEqual(g.cumulative[9],expected)
+            before=bytes(g)
+            self.assertFalse(lib.bowl_game_record(C.byref(g),0))
+            self.assertEqual(bytes(g),before)
+
+    def test_game_pending_bonuses_and_standing_pins(self):
+        g=game_new();game_roll(g,10)
+        self.assertEqual(g.cumulative[0],-1);self.assertEqual(g.frame,1)
+        game_roll(g,3)
+        self.assertEqual(g.cumulative[0],-1);self.assertEqual(g.standing.bit_count(),7)
+        before=bytes(g)
+        self.assertFalse(lib.bowl_game_record(C.byref(g),1)) # already knocked down
+        self.assertEqual(bytes(g),before)
+        game_roll(g,4)
+        self.assertEqual(list(g.cumulative)[:2],[17,24]);self.assertEqual(g.standing,1023)
+        self.assertEqual((g.frame,g.ball),(2,0))
+        g=game_new();game_roll(g,7);game_roll(g,3)
+        self.assertEqual(g.cumulative[0],-1)
+        game_roll(g,4);self.assertEqual(g.cumulative[0],14)
+
+    def test_tenth_frame_bonus_racks(self):
+        for rolls,racks,expected in [([10,7,3],[10,3,0],20),([10,7,2],[10,3,1],19),
+                                    ([10,10,10],[10,10,0],30),([7,3,10],[3,10,0],20),
+                                    ([7,2],[3,1],9),([10,0,10],[10,10,0],20)]:
+            g=game_new()
+            for _ in range(18):game_roll(g,0)
+            for i,n in enumerate(rolls):
+                game_roll(g,n)
+                self.assertEqual(g.standing.bit_count(),racks[i])
+                self.assertEqual(g.over,i==len(rolls)-1)
+            self.assertEqual(g.total,expected)
+
+    def test_sparse_rack_physics(self):
+        for mask in (0,1,1<<6,(1<<8)|(1<<9)):
+            p=PathResult();shot=Shot(power=.5);t=lib.bowl_defaults()
+            lib.bowl_simulate_rack(C.byref(shot),C.byref(t),42,mask,C.byref(p))
+            self.assertEqual(p.standing,mask)
+            self.assertLessEqual(p.knocked,mask.bit_count())
+            if p.pin>=0:self.assertTrue(mask&(1<<p.pin))
+            for f in p.pins[:p.pin_frames]:self.assertEqual(f.down&~mask,0)
+        p=PathResult();shot=Shot(power=.5);t=lib.bowl_defaults()
+        lib.bowl_simulate_rack(C.byref(shot),C.byref(t),42,1,C.byref(p))
+        self.assertEqual(p.knocked,1)
+
+    def test_random_complete_games(self):
+        rng=random.Random(4760)
+        for _ in range(500):
+            g=game_new();rolls=[]
+            while not g.over:
+                n=rng.randrange(g.standing.bit_count()+1);rolls.append(n);game_roll(g,n)
+                self.assertLessEqual(len(rolls),21)
+            # Independent conventional flat-roll scoring, including fill balls.
+            cursor=0;score=0
+            for frame in range(10):
+                if rolls[cursor]==10:score+=10+rolls[cursor+1]+rolls[cursor+2];cursor+=1
+                else:
+                    pins=rolls[cursor]+rolls[cursor+1]
+                    score+=pins+(rolls[cursor+2] if pins==10 else 0);cursor+=2
+                self.assertEqual(g.cumulative[frame],score)
+            self.assertEqual(g.total,score)
+
+    def test_match_command_flow(self):
+        self.assertEqual(lib.test_match_flow(),0)
+
     def test_joystick_menu_and_button(self):
         self.assertEqual(lib.test_joystick_menu(),0)
 
@@ -70,15 +159,57 @@ class BowlingTests(unittest.TestCase):
         p=simulate(Shot(power=.5,hook=0))
         self.assertEqual(p.pin,0)
         self.assertFalse(p.gutter)
-        self.assertTrue(all(abs(p.points[i].x)<1e-6 for i in range(p.count)))
-        self.assertAlmostEqual(p.points[p.count-1].y,5.7-.29,places=4)
+        self.assertGreater(p.points[p.count-1].y,6.5)
+        self.assertGreater(p.knocked,1)
+        self.assertGreater(p.duration,p.points[p.count-1].t)
+        self.assertGreater(p.pin_frames,1)
+
+    def test_pin_chain_and_settling(self):
+        p=simulate(Shot(power=.5))
+        first=p.pins[0];last=p.pins[p.pin_frames-1]
+        self.assertAlmostEqual(first.t,p.points[next(i for i in range(p.count) if p.points[i].y>=5.4099)].t,places=3)
+        self.assertEqual(first.down,0)
+        # Both second-row pins are outside the incoming ball's center line;
+        # they must receive momentum through the rack rather than a scripted score.
+        self.assertTrue(last.down & (1<<1))
+        self.assertTrue(last.down & (1<<2))
+        self.assertEqual(p.knocked,last.down.bit_count())
+        self.assertLessEqual(p.pin_frames,48)
+        self.assertAlmostEqual(last.t,p.duration,places=5)
+        for f in range(1,p.pin_frames):
+            a,b=p.pins[f-1],p.pins[f]
+            self.assertGreater(b.t,a.t)
+            self.assertEqual(a.down & b.down,a.down)
+            self.assertTrue(all(math.isfinite(v) for v in [*b.x,*b.y]))
+        self.assertGreater(abs(last.x[1]-first.x[1]),.1)
+
+    def test_collision_sweep_bounds_and_determinism(self):
+        for power in (0,.5,1):
+            for start in (-1.3,-.6,0,.6,1.3):
+                for aim in (-10,0,10):
+                    t=lib.bowl_defaults();t.start_x=start;t.aim_deg=aim;t.speed_gain=2
+                    shot=Shot(power=power)
+                    p=simulate(shot,t)
+                    self.assertEqual(bytes(p),bytes(simulate(shot,t)))
+                    self.assertGreater(p.count,1);self.assertLess(p.count,1600)
+                    self.assertLessEqual(p.knocked,10)
+                    self.assertTrue(all(math.isfinite(q.x+q.y+q.t) for q in p.points[:p.count]))
+                    self.assertTrue(all(abs(q.x)<=1.4401 for q in p.points[:p.count]))
+                    self.assertTrue(all(p.points[i].t>p.points[i-1].t for i in range(1,p.count)))
+                    if p.pin<0:self.assertEqual(p.knocked,0)
+        t=lib.bowl_defaults();t.start_x=1.3;t.aim_deg=10
+        gutter=simulate(Shot(power=1),t)
+        self.assertTrue(gutter.gutter);self.assertEqual(gutter.knocked,0)
 
     def test_hook_sign_and_symmetry(self):
         left=simulate(Shot(power=.4,hook=-1));right=simulate(Shot(power=.4,hook=1))
         self.assertLess(left.points[left.count-1].x,0)
         self.assertGreater(right.points[right.count-1].x,0)
-        self.assertEqual(left.count,right.count)
-        for i in range(left.count):self.assertAlmostEqual(left.points[i].x,-right.points[i].x,places=5)
+        # Unchanged approach is mirror symmetric; collision solver order can
+        # break exact symmetry once several pins contact simultaneously.
+        for i in range(min(left.count,right.count)):
+            if left.points[i].y>5.3 or right.points[i].y>5.3:break
+            self.assertAlmostEqual(left.points[i].x,-right.points[i].x,places=5)
 
     def test_speed_gain_and_gutter(self):
         slow=simulate(Shot(power=0));fast=simulate(Shot(power=1))
@@ -105,9 +236,11 @@ class BowlingTests(unittest.TestCase):
 
     def test_recorded_feature_parity_and_paths(self):
         groups={}
+        if not (ROOT/'data/bowling.csv').exists():
+            self.skipTest('Recorded training CSV is not present in this checkout')
         with (ROOT/'data/bowling.csv').open(newline='') as f:
             for r in csv.DictReader(f):groups.setdefault(r['trial_id'],[]).append(r)
-        model=json.loads((ROOT/'bowling_model_report.json').read_text())
+        model=json.loads((ROOT/'training/bowling_model_report.json').read_text())
         representatives={};summary=[]
         for rows in groups.values():
             ok,shot=classify(rows);self.assertTrue(ok)

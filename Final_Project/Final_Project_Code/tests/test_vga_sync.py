@@ -8,7 +8,7 @@ import unittest
 class VgaSyncTests(unittest.TestCase):
     def test_frame_signals_for_all_buffer_modes(self):
         driver = (Path(__file__).resolve().parents[1] /
-                  "VGA/vga16_graphics_v3.c").read_text()
+                  "src/drivers/vga/vga16_graphics_v3.c").read_text()
         start = driver.index("int draw_start_signal(void){")
         end = driver.index("\n}", start) + 2
         source = "#include <assert.h>\nvolatile int start_flag;\n"

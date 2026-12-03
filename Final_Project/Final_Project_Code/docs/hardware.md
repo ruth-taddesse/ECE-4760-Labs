@@ -1,0 +1,75 @@
+# Hardware and wireless setup
+
+Use original Pico W (RP2040) boards for both roles. The ground board runs
+`SPORTS_GROUND`; the handheld runs `SPORTS_CONTROLLER`. Flash both from the same
+build. The wired demos use different firmware.
+
+## Handheld
+
+GPIO numbers below are not physical pin numbers.
+
+- MPU6050 SDA: GP8, physical pin 11.
+- MPU6050 SCL: GP9, physical pin 12.
+- MPU6050 address: 0x68; AD0 low. Power from 3.3 V with common GND.
+- Joystick Vy: GP26 / ADC0, physical pin 31; horizontal input.
+- Joystick Vx: GP27 / ADC1, physical pin 32; vertical input.
+- Joystick SW: GP28, physical pin 34; active low, internal pull-up.
+- Joystick supply: 3.3 V. Keep 5 V away from the ADC pins.
+
+The IMU and joystick belong on the handheld. The VGA board reads their status
+from wireless packets, not from its local I2C or ADC pins.
+
+## Ground station
+
+- GP16: VGA HSync.
+- GP17: VGA VSync.
+- GP18: green low bit through 470 ohms.
+- GP19: green high bit through 330 ohms.
+- GP20: blue through 330 ohms.
+- GP21: red through 330 ohms.
+- Pico GND: VGA GND.
+
+The signal is 640x480. Drawing is compressed horizontally for the lab monitor's
+16:9 / Fill mode. The ground firmware uses one 153,600-byte framebuffer to fit
+RP2040 RAM; redraws can tear. VGA currently runs with a 150 MHz system clock,
+which overclocks RP2040. Monitor and board stability still need bench testing.
+VGA claims PIO/DMA before Wi-Fi initialization.
+
+## Network
+
+Defaults are in `src/wireless/wifi_config.h`: SSID `PicoSports`, password
+`picosports4760`, ground IP `192.168.4.1`, handheld IP `192.168.4.2`, UDP port 4760.
+The ground station hosts the AP. There is no DHCP server or Internet connection;
+the computer does not need to join the network.
+
+Change SSID/password for each pair sharing a room, then rebuild and flash both
+boards. One handheld is supported per ground station.
+
+The handheld sends joystick/status packets at about 50 Hz and captures the IMU
+locally at 100 Hz. Ground commands repeat with request and boot-session IDs.
+Results are applied once; packet sequence numbers reject duplicates and old
+results. A lost link cancels capture without consuming a roll. Reconnection
+starts with STOP. The packet layout is fixed in `src/wireless/wire.h`; it is
+not an authenticated network protocol.
+
+## Diagnostics
+
+Open USB serial at 115200. The banners identify the actual loaded role.
+
+- `Waiting for controller`: no recent valid status packet. This does not identify
+  an IMU fault; a controller without an IMU can still navigate the menu.
+- `IMU unavailable` while linked: sensor initialization failed on the handheld.
+- The handheld repeats `IMU init:` with the failed probe/write/readback step.
+  If 0x68 fails, it also probes 0x69 and records SDA/SCL levels. These are startup
+  snapshots. Correct the wiring with power disconnected, then reboot to reprobe.
+- Ground `DIAG` prints radio counters and the last accepted remote inputs.
+  `rx_age_ms=-1` means no packet has been accepted. `tx_ok` means the stack
+  accepted a send, not that the peer received it.
+- Ground `DIAG` also samples VGA sync for 40 ms and reports PIO/DMA activity.
+  About 2500 HSync transitions and 4-6 VSync transitions indicate pad activity,
+  not that the signal reaches the monitor. This command briefly pauses polling.
+- Wi-Fi state 1 means joined; -2 means no AP; -3 means authentication failure.
+  The station-state field is not useful for the ground board's AP interface.
+
+If VGA says no signal, check GP16/17, common ground, cable, and input selection.
+If the wrong screen appears, verify which UF2 is loaded before changing wiring.

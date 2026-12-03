@@ -4,10 +4,10 @@
 #include <setjmp.h>
 #include <stdlib.h>
 #define main unused_pico_entry
-#include "../imu_training_data.c"
+#include "../demos/throw_collection/main.c"
 #undef main
-#include "../VGA/font_glcd.c"
-#include "../VGA/font_Arial_round_16x24.h"
+#include "../src/drivers/vga/font_glcd.c"
+#include "../src/drivers/vga/font_Arial_round_16x24.h"
 static unsigned char pixels[640*480];
 static jmp_buf draw_done;
 static int frames;

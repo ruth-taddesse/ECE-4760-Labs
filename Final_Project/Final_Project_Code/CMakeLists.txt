@@ -12,67 +12,32 @@ if (EXISTS ${picoVscode})
     include(${picoVscode})
 endif()
 # ====================================================================================
-set(PICO_BOARD pico_w CACHE STRING "Board type")
-
-# cmake version
 cmake_minimum_required(VERSION 3.13)
-
-# include the sdk.cmake file
+set(PICO_BOARD pico_w CACHE STRING "Board type")
 include(pico_sdk_import.cmake)
-
-# give the project a name (anything you want)
-project(MPU6050_IMU C CXX ASM)
-
-# initialize the sdk
+project(PicoSports C CXX ASM)
 pico_sdk_init()
 
+option(SPORTS_BUILD_DEMOS "Enable the wired and sensor demo targets" OFF)
+include(cmake/sources.cmake)
+include(cmake/firmware.cmake)
+
 if(PICO_BOARD STREQUAL "pico_w")
-    include(${CMAKE_CURRENT_LIST_DIR}/wireless/targets.cmake)
-else()
-add_executable(MPU6050_IMU)
+    add_executable(SPORTS_CONTROLLER src/controller/main.c src/wireless/radio.c
+        src/wireless/wire.c src/games/bowling/classifier.c ${SPORTS_IMU_SOURCES})
+    add_executable(SPORTS_GROUND src/app/main.c src/wireless/ground_link.c
+        src/wireless/radio.c src/wireless/wire.c ${SPORTS_APP_SOURCES}
+        ${SPORTS_MODEL_SOURCES} ${SPORTS_VIEW_SOURCES} ${SPORTS_VGA_SOURCE})
+    target_compile_definitions(SPORTS_GROUND PRIVATE SPORTS_SINGLE_BUFFER=1)
+    foreach(target SPORTS_CONTROLLER SPORTS_GROUND)
+        sports_configure_target(${target})
+        target_link_libraries(${target} pico_cyw43_arch_lwip_poll pico_rand)
+    endforeach()
+    sports_add_vga(SPORTS_GROUND)
+elseif(NOT SPORTS_BUILD_DEMOS)
+    message(FATAL_ERROR "The game uses pico_w. For wired demos set SPORTS_BUILD_DEMOS=ON.")
+endif()
 
-# must match with pio filename and executable name from above
-pico_generate_pio_header(MPU6050_IMU ${CMAKE_CURRENT_LIST_DIR}/VGA/hsync.pio)
-pico_generate_pio_header(MPU6050_IMU ${CMAKE_CURRENT_LIST_DIR}/VGA/vsync.pio)
-pico_generate_pio_header(MPU6050_IMU ${CMAKE_CURRENT_LIST_DIR}/VGA/rgb.pio)
-
-# must match with executable name and source file names
-target_sources(MPU6050_IMU PRIVATE imu_training_data.c
-                                    imu.c bowling.c basketball.c cup_pong.c
-                                    VGA/vga16_graphics_v3.c mpu6050.c)
-
-# Add pico_multicore which is required for multicore functionality
-target_link_libraries(  MPU6050_IMU
-                        pico_stdlib
-                        pico_bootsel_via_double_reset
-                        pico_multicore
-                        hardware_pwm
-                        hardware_dma
-                        hardware_irq
-                        hardware_adc
-                        hardware_pio
-                        hardware_sync
-                        hardware_i2c
-                        hardware_clocks
-                        )
-
-pico_enable_stdio_usb(MPU6050_IMU 1)
-pico_enable_stdio_uart(MPU6050_IMU 0)
-
-# create map/bin/hex file etc.
-pico_add_extra_outputs(MPU6050_IMU)
-
-# Separate first-game prototype. The data-collection target remains available.
-add_executable(BOWLING_DEMO bowling_demo.c sports_views.c bowling_model.c imu.c mpu6050.c
-               VGA/vga16_graphics_v3.c)
-foreach(pio_file hsync vsync rgb)
-    pico_generate_pio_header(BOWLING_DEMO ${CMAKE_CURRENT_LIST_DIR}/VGA/${pio_file}.pio)
-endforeach()
-target_link_libraries(BOWLING_DEMO pico_stdlib pico_bootsel_via_double_reset
-    pico_multicore hardware_dma hardware_irq hardware_pio hardware_sync
-    hardware_i2c hardware_clocks hardware_adc)
-pico_enable_stdio_usb(BOWLING_DEMO 1)
-pico_enable_stdio_uart(BOWLING_DEMO 0)
-pico_add_extra_outputs(BOWLING_DEMO)
-
+if(SPORTS_BUILD_DEMOS)
+    add_subdirectory(demos)
 endif()
