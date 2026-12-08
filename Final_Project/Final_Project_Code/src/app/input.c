@@ -1,14 +1,16 @@
 #include "app/app.h"
 #include "app/input.h"
 #include "app/input_source.h"
+#include "ui/settings.h"
+#include "games/bowling/collection.h"
 #include "pico/stdlib.h"
 #include <math.h>
 
 #define JOY_CENTER 2048.0f
 #define JOY_DEADZONE 256.0f
 #define JOY_SPEED 1.5f
-#define JOY_DIRECTION 1.0f
-#define JOY_Y_DIRECTION -1.0f // mounted joystick: lower ADC values move down
+#define JOY_DIRECTION -1.0f // controller rotated 180 degrees for antenna placement
+#define JOY_Y_DIRECTION 1.0f // rotated mounting: higher ADC values move down
 static uint64_t joystick_last,menu_repeat;
 static int menu_direction;
 
@@ -27,14 +29,36 @@ void app_update_input(uint64_t now) {
     if(!source_connected())return;
     bool select=source_take_select();
     if(select){
-        if(app.view==BOWLING_VIEW){
-            if(app.game.over&&!app_playback_active())app_command("NEWGAME");
+        if(app.view==BOWLING_TUNING_VIEW&&app.collecting){collection_select();return;}
+        if(app.view==BOWLING_TUNING_VIEW&&app.tuning_index==7){app_command("COLLECT");return;}
+        if(app.view==BOWLING_VIEW||app.view==BOWLING_TUNING_VIEW){
+            if(app.view==BOWLING_VIEW&&app.game.over&&!app_playback_active())app_command("NEWGAME");
             else if(app.state==NEED_CAL)app_command("CAL");
             else if(app.state==READY||app.state==BAD_CAPTURE||app.state==PLAYING)app_command("THROW");
             return;
         }
         if(app.view==HOME_VIEW||(app.view==BASKETBALL_VIEW||app.view==CUP_PONG_VIEW)||app.view==QUIT_VIEW){app_command("");return;}
-        if(app.view==SETTINGS_VIEW){app_command("BACK");return;}
+        if(app.view==SETTINGS_VIEW){app_command("");return;}
+    }
+    if(app.view==SETTINGS_VIEW||app.view==BOWLING_TUNING_VIEW){
+        float x=JOY_DIRECTION*joystick_axis(0),y=JOY_Y_DIRECTION*joystick_axis(1);
+        int direction=fmaxf(fabsf(x),fabsf(y))>900?(fabsf(x)>fabsf(y)?(x>0?1:2):(y>0?3:4)):0;
+        if(!direction){menu_direction=0;return;}
+        if(direction!=menu_direction||now>=menu_repeat){
+            menu_repeat=now+(direction!=menu_direction?400000:180000);menu_direction=direction;
+            if(app.view==SETTINGS_VIEW){
+                if(direction>=3){mutex_enter_blocking(&app_lock);app.settings_index^=1;mutex_exit(&app_lock);}
+            }else if(app.state!=COUNTDOWN&&app.state!=RECORDING&&app.state!=CALIBRATING){
+                if(app.collecting){
+                    if(app.collection_review&&!app.collection_saving){
+                        if(direction>=3){mutex_enter_blocking(&app_lock);app.collection_row=(app.collection_row+(direction==3?1:COLLECTION_ROWS-1))%COLLECTION_ROWS;mutex_exit(&app_lock);}
+                        else collection_adjust(direction==1?1:-1);
+                    }
+                }else if(direction>=3){mutex_enter_blocking(&app_lock);app.tuning_index=(app.tuning_index+(direction==3?1:7))%8;mutex_exit(&app_lock);}
+                else if(app.tuning_index<7)tuning_adjust(direction==1?1:-1);
+            }
+        }
+        return;
     }
     if(app.view==HOME_VIEW){
         float x=JOY_DIRECTION*joystick_axis(0),y=JOY_Y_DIRECTION*joystick_axis(1);
@@ -62,7 +86,7 @@ void app_update_input(uint64_t now) {
     if(fabsf(delta)<=JOY_DEADZONE)return;
     float velocity=JOY_DIRECTION*copysignf((fabsf(delta)-JOY_DEADZONE)/(2048.0f-JOY_DEADZONE),delta);
     mutex_enter_blocking(&app_lock);
-    app.tuning.start_x=fmaxf(-1.3f,fminf(1.3f,app.tuning.start_x+velocity*JOY_SPEED*dt));
+    app.tuning.start_x=fmaxf(-BOWL_START_LIMIT,fminf(BOWL_START_LIMIT,app.tuning.start_x+velocity*JOY_SPEED*dt));
     app.has_shot=false;app.state=READY;
     mutex_exit(&app_lock);
 }

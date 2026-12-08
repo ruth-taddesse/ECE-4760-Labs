@@ -6,18 +6,12 @@
 
 #define CAMERA_CENTER_X 320
 #define CAMERA_X_SCALE 190.0f
-#define CAMERA_Y_SCALE 145.0f
-#define CAMERA_DEPTH 0.38f
-#define FOUL_LINE_Y (438-BOTTOM_SAFE_MARGIN)
-#define PIN_RACK_X_SCALE 50.0f
-#define PIN_RACK_FRONT_Y 201
-#define PIN_RACK_ROW_GAP 13
+#define CAMERA_Y_SCALE 90.0f
+#define CAMERA_DEPTH 0.30f
+#define FOUL_LINE_Y 400
 static float perspective(float y){return 1.0f/(1.0f+CAMERA_DEPTH*y);}
 static int sx(float x,float y){return CAMERA_CENTER_X+(int)lroundf(x*CAMERA_X_SCALE*perspective(y));}
 static int sy(float y){return FOUL_LINE_Y-(int)lroundf(y*CAMERA_Y_SCALE*perspective(y));}
-static int pin_row(int index){
-    int row=0;while(index>=row+1){index-=row+1;row++;}return row;
-}
 char bowling_roll_mark(const BowlGame *g,int f,int b){
     int n=g->rolls[f][b];if(n<0)return ' ';
     if(b==1&&g->rolls[f][0]<10&&g->rolls[f][0]+n==10)return '/';
@@ -65,9 +59,11 @@ void draw_bowling(const AppState *d){
     else if(d->state==PLAYING)status=complete?"Roll complete. SW/Enter for the next roll.":"BALL IN PLAY / wait for pins to settle";
     ui_label(26,38,color,status);
     drawHLine(24,104,592,LIGHT_BLUE);
-    ui_label(232,112,BLUE,"PLAYER VIEW / PIN DECK");
+    ui_label(232,112,BLUE,"APPROACH / FULL LANE");
     // A dark back wall keeps the separated white pin silhouettes visible.
-    fillRect(190,124,260,80,DARK_BLUE);
+    fillRect(250,124,140,60,DARK_BLUE);
+    // Visible approach behind the foul line gives a fixed, pulled-back view.
+    fillRect(16,FOUL_LINE_Y,609,30,ORANGE);
     // Fill trapezoid row by row: boards converge toward the far pin deck.
     for(int row=sy(BOWL_LENGTH);row<=FOUL_LINE_Y;row++){
         float distance=FOUL_LINE_Y-row;
@@ -78,14 +74,14 @@ void draw_bowling(const AppState *d){
         drawHLine(left,row,right-left+1,ORANGE);
     }
     for(int board=0;board<=16;board++){
-        float x=-BOWL_HALF_WIDTH+board*0.2f;
+        float x=-BOWL_HALF_WIDTH+board*(2*BOWL_HALF_WIDTH/16);
         drawLine(sx(x,0),sy(0),sx(x,BOWL_LENGTH),sy(BOWL_LENGTH),DARK_ORANGE);
     }
     drawLine(sx(-BOWL_HALF_WIDTH,0),sy(0),sx(-BOWL_HALF_WIDTH,BOWL_LENGTH),sy(BOWL_LENGTH),WHITE);
     drawLine(sx(BOWL_HALF_WIDTH,0),sy(0),sx(BOWL_HALF_WIDTH,BOWL_LENGTH),sy(BOWL_LENGTH),WHITE);
     drawHLine(sx(-BOWL_HALF_WIDTH,0),FOUL_LINE_Y,sx(BOWL_HALF_WIDTH,0)-sx(-BOWL_HALF_WIDTH,0)+1,BLUE);
     for(int i=-3;i<=3;i++){
-        int x=sx(i*.32f,1.3f),y=sy(1.3f);
+        int x=sx(i*(BOWL_HALF_WIDTH/5),4.5f),y=sy(4.5f);
         drawLine(x-3,y+4,x,y-3,BLUE);drawLine(x,y-3,x+3,y+4,BLUE);
     }
     unsigned last=0;
@@ -107,38 +103,34 @@ void draw_bowling(const AppState *d){
             pin_blend=fminf(1,(elapsed-pin_frame->t)/(next_pin_frame->t-pin_frame->t));
         }
     }
-    // The collision model retains physical pin coordinates. For the small VGA
-    // display, exaggerate rack depth and spacing so the four rows remain legible.
+    // Pins and ball share the lane projection, keeping visible contacts aligned.
     // Draw far rows first so nearer pins correctly cover farther pins.
     for(int i=9;i>=0;i--){
         unsigned rack=d->has_shot?d->path.standing:d->game.standing;
         if(!(rack&(1u<<i)))continue;
         float x,y;bowl_pin(i,&x,&y);
-        int row=pin_row(i);
-        int px=CAMERA_CENTER_X+(int)lroundf(x*PIN_RACK_X_SCALE*DISPLAY_X_CORRECTION);
-        int py=PIN_RACK_FRONT_Y-row*PIN_RACK_ROW_GAP;
+        int px=sx(x,y),py=sy(y);
         bool down=pin_frame&&(pin_frame->down&(1u<<i));
         if(pin_frame){
             float nx=pin_frame->x[i],ny=pin_frame->y[i];
             if(next_pin_frame){nx+=(next_pin_frame->x[i]-nx)*pin_blend;ny+=(next_pin_frame->y[i]-ny)*pin_blend;}
-            if(fabsf(nx)>2.0f||ny>7.8f||ny<5.0f)continue;
-            px+=(int)lroundf((nx-x)*PIN_RACK_X_SCALE*DISPLAY_X_CORRECTION);
-            py-=(int)lroundf((ny-y)*PIN_RACK_ROW_GAP/0.476314f);
+            if(fabsf(nx)>2.0f||ny>BOWL_LENGTH+0.3f||ny<BOWL_HEAD_PIN_Y-0.7f)continue;
+            px=sx(nx,ny);py=sy(ny);
         }
         char pin_color=down?RED:WHITE;
         if(down){
             // Fallen pins slide on the deck as short horizontal silhouettes.
-            fillRect(px-10,py-7,20,6,pin_color);
-            ui_fill_circle(px-10,py-4,4,pin_color);
-            ui_fill_circle(px+10,py-4,3,pin_color);
+            fillRect(px-5,py-4,10,3,pin_color);
+            ui_fill_circle(px-5,py-2,2,pin_color);
+            ui_fill_circle(px+5,py-2,2,pin_color);
             continue;
         }
-        ui_fill_circle(px,py-3,5,pin_color);
-        ui_fill_circle(px,py-8,6,pin_color);
-        fillRect(px-2,py-16,5,9,pin_color);
-        ui_fill_circle(px,py-19,4,pin_color);
-        drawHLine(px-2,py-14,5,RED);
-        drawHLine(px-2,py-13,5,RED);
+        ui_fill_circle(px,py-2,3,pin_color);
+        ui_fill_circle(px,py-5,3,pin_color);
+        fillRect(px-1,py-10,3,6,pin_color);
+        ui_fill_circle(px,py-12,2,pin_color);
+        drawHLine(px-1,py-9,3,RED);
+
     }
     float x=d->has_shot?d->path.points[last].x:d->tuning.start_x;
     float y=d->has_shot?d->path.points[last].y:0;

@@ -3,8 +3,11 @@
 #include <stdbool.h>
 #define BOWL_FEATURES 13
 #define BOWL_PATH_MAX 1600
-#define BOWL_HALF_WIDTH 1.6f
-#define BOWL_LENGTH 7.5f
+// Corner pin centers are +/-0.825; leave 0.025 beyond their outer radius.
+#define BOWL_HALF_WIDTH 0.98f
+#define BOWL_START_LIMIT (BOWL_HALF_WIDTH-BOWL_BALL_RADIUS-0.02f)
+#define BOWL_HEAD_PIN_Y 16.2f
+#define BOWL_LENGTH 18.0f
 #define BOWL_BALL_RADIUS 0.16f
 #define BOWL_PIN_RADIUS 0.13f
 #define BOWL_PIN_COUNT 10
@@ -48,6 +51,8 @@ bool bowl_classify(const BowlFeatures *f, BowlThrow *result);
 BowlTuning bowl_defaults(void);
 bool bowl_set(BowlTuning *t, const char *key, float value);
 void bowl_pin(int index, float *x, float *y);
+// Optional cooperative service hook; must not reenter simulation or mutate game state.
+void bowl_set_service_hook(void (*service)(void));
 void bowl_simulate(const BowlThrow *shot, const BowlTuning *tuning, unsigned seed, BowlPath *path);
 void bowl_simulate_rack(const BowlThrow *shot, const BowlTuning *tuning, unsigned seed,
                         unsigned standing, BowlPath *path);

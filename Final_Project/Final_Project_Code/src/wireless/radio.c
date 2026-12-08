@@ -14,7 +14,7 @@ static WirePacket incoming;
 static uint32_t boot_session,rx_session,retired_session,rx_sequence;
 static uint64_t reconnect_at;
 static uint32_t tx_ok,tx_failed,rx_ok,rx_rejected,rx_stale;
-static uint64_t last_rx;
+static uint64_t last_rx,last_poll,max_poll_gap_us;
 static int last_link_status=100;
 static int last_join_error;
 static void receive(void *arg,struct udp_pcb *u,struct pbuf *p,const ip_addr_t *addr,u16_t port){
@@ -55,6 +55,9 @@ bool radio_init(bool ground){
 }
 uint32_t radio_session(void){return boot_session;}
 void radio_poll(void){
+    uint64_t now=time_us_64();
+    if(last_poll&&now-last_poll>max_poll_gap_us)max_poll_gap_us=now-last_poll;
+    last_poll=now;
     cyw43_arch_poll();
     if(!is_ground){
         int status=cyw43_wifi_link_status(&cyw43_state,CYW43_ITF_STA);
@@ -82,12 +85,13 @@ void radio_send(const WirePacket *packet){
 }
 void radio_debug_print(void){
     struct netif *n=&cyw43_state.netif[is_ground?CYW43_ITF_AP:CYW43_ITF_STA];
-    printf("# RADIO role=%s ip=%s netif_up=%u link_up=%u wifi=%d join_error=%d "
-           "tx_ok=%lu tx_failed=%lu rx_ok=%lu rejected=%lu stale=%lu rx_age_ms=%lld\n",
+    printf("# RADIO role=%s ip=%s netif_up=%u link_up=%u sta_wifi=%d join_error=%d "
+           "tx_ok=%lu tx_failed=%lu rx_ok=%lu rejected=%lu stale=%lu rx_age_ms=%lld max_poll_gap_us=%llu\n",
            is_ground?"GROUND":"CONTROLLER",ip4addr_ntoa(netif_ip4_addr(n)),
            !!netif_is_up(n),!!netif_is_link_up(n),
-           cyw43_wifi_link_status(&cyw43_state,CYW43_ITF_STA),last_join_error,
+           is_ground?-99:cyw43_wifi_link_status(&cyw43_state,CYW43_ITF_STA),last_join_error,
            (unsigned long)tx_ok,(unsigned long)tx_failed,(unsigned long)rx_ok,
            (unsigned long)rx_rejected,(unsigned long)rx_stale,
-           rx_ok?(long long)((time_us_64()-last_rx)/1000):-1LL);
+           rx_ok?(long long)((time_us_64()-last_rx)/1000):-1LL,(unsigned long long)max_poll_gap_us);
+    max_poll_gap_us=0; // maximum since previous DIAG
 }

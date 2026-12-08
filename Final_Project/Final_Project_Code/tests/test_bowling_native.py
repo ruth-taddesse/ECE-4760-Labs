@@ -70,6 +70,11 @@ def simulate(shot,tuning=None,seed=42):
     return result
 
 class BowlingTests(unittest.TestCase):
+    def test_rotated_controller_matches_training(self):
+        self.assertEqual(lib.test_controller_orientation(),0)
+    def test_live_tuning_without_scoring(self):
+        self.assertEqual(lib.test_tuning_flow(),0)
+
     def test_game_known_scores(self):
         for rolls,expected in [([10]*12,300),([5,5]*10+[5],150),([9,0]*10,90),([0]*20,0),
                                ([10,7,3,9,0,10,0,8,8,2,0,6,10,10,10,8,1],167)]:
@@ -148,10 +153,10 @@ class BowlingTests(unittest.TestCase):
         lib.test_joystick.restype=C.c_float
         move=lib.test_joystick
         self.assertAlmostEqual(move(2200,1,.5,100),.5)
-        self.assertGreater(move(4095,1,0,50),0)
-        self.assertLess(move(0,1,0,50),0)
-        self.assertAlmostEqual(move(4095,1,0,1000),1.3,places=5)
-        self.assertAlmostEqual(move(0,1,0,1000),-1.3,places=5)
+        self.assertGreater(move(0,1,0,50),0)
+        self.assertLess(move(4095,1,0,50),0)
+        self.assertAlmostEqual(move(0,1,0,1000),0.8,places=5)
+        self.assertAlmostEqual(move(4095,1,0,1000),-0.8,places=5)
         for state in [0,2,3,4,5,7]:
             self.assertAlmostEqual(move(4095,state,.4,100),.4,places=5)
 
@@ -159,15 +164,25 @@ class BowlingTests(unittest.TestCase):
         p=simulate(Shot(power=.5,hook=0))
         self.assertEqual(p.pin,0)
         self.assertFalse(p.gutter)
-        self.assertGreater(p.points[p.count-1].y,6.5)
+        self.assertGreater(p.points[p.count-1].y,17.0)
         self.assertGreater(p.knocked,1)
         self.assertGreater(p.duration,p.points[p.count-1].t)
         self.assertGreater(p.pin_frames,1)
 
+    def test_long_lane_travel_and_aim(self):
+        shot=Shot(power=.5)
+        straight=simulate(shot)
+        self.assertGreater(straight.pins[0].t,3.0)
+        self.assertAlmostEqual(straight.pins[0].y[0],16.2,places=4)
+        tuning=lib.bowl_defaults();tuning.aim_deg=6
+        angled=simulate(shot,tuning)
+        self.assertTrue(angled.gutter)
+        self.assertEqual(angled.knocked,0)
+
     def test_pin_chain_and_settling(self):
         p=simulate(Shot(power=.5))
         first=p.pins[0];last=p.pins[p.pin_frames-1]
-        self.assertAlmostEqual(first.t,p.points[next(i for i in range(p.count) if p.points[i].y>=5.4099)].t,places=3)
+        self.assertAlmostEqual(first.t,p.points[next(i for i in range(p.count) if p.points[i].y>=15.9099)].t,places=3)
         self.assertEqual(first.down,0)
         # Both second-row pins are outside the incoming ball's center line;
         # they must receive momentum through the rack rather than a scripted score.
@@ -185,7 +200,7 @@ class BowlingTests(unittest.TestCase):
 
     def test_collision_sweep_bounds_and_determinism(self):
         for power in (0,.5,1):
-            for start in (-1.3,-.6,0,.6,1.3):
+            for start in (-0.8,-.6,0,.6,0.8):
                 for aim in (-10,0,10):
                     t=lib.bowl_defaults();t.start_x=start;t.aim_deg=aim;t.speed_gain=2
                     shot=Shot(power=power)
@@ -194,10 +209,10 @@ class BowlingTests(unittest.TestCase):
                     self.assertGreater(p.count,1);self.assertLess(p.count,1600)
                     self.assertLessEqual(p.knocked,10)
                     self.assertTrue(all(math.isfinite(q.x+q.y+q.t) for q in p.points[:p.count]))
-                    self.assertTrue(all(abs(q.x)<=1.4401 for q in p.points[:p.count]))
+                    self.assertTrue(all(abs(q.x)<=0.8201 for q in p.points[:p.count]))
                     self.assertTrue(all(p.points[i].t>p.points[i-1].t for i in range(1,p.count)))
                     if p.pin<0:self.assertEqual(p.knocked,0)
-        t=lib.bowl_defaults();t.start_x=1.3;t.aim_deg=10
+        t=lib.bowl_defaults();t.start_x=0.8;t.aim_deg=10
         gutter=simulate(Shot(power=1),t)
         self.assertTrue(gutter.gutter);self.assertEqual(gutter.knocked,0)
 
@@ -208,16 +223,16 @@ class BowlingTests(unittest.TestCase):
         # Unchanged approach is mirror symmetric; collision solver order can
         # break exact symmetry once several pins contact simultaneously.
         for i in range(min(left.count,right.count)):
-            if left.points[i].y>5.3 or right.points[i].y>5.3:break
+            if left.points[i].y>15.8 or right.points[i].y>15.8:break
             self.assertAlmostEqual(left.points[i].x,-right.points[i].x,places=5)
 
     def test_speed_gain_and_gutter(self):
         slow=simulate(Shot(power=0));fast=simulate(Shot(power=1))
         self.assertGreater(slow.points[slow.count-1].t,fast.points[fast.count-1].t)
-        t=lib.bowl_defaults();t.start_x=1.3;t.aim_deg=10
+        t=lib.bowl_defaults();t.start_x=0.8;t.aim_deg=10
         p=simulate(Shot(power=.5),t)
         self.assertTrue(p.gutter);self.assertEqual(p.pin,-1)
-        self.assertAlmostEqual(p.points[p.count-1].x,1.44,places=5)
+        self.assertAlmostEqual(p.points[p.count-1].x,0.82,places=5)
 
     def test_randomness_and_tuning_bounds(self):
         shot=Shot(power=.5,hook=.5);t=lib.bowl_defaults()
@@ -251,7 +266,7 @@ class BowlingTests(unittest.TestCase):
             p=simulate(shot);self.assertGreater(p.count,1);self.assertLess(p.count,1600)
             self.assertTrue(all(math.isfinite(p.points[i].x+p.points[i].y+p.points[i].t) for i in range(p.count)))
             self.assertTrue(all(p.points[i].t>p.points[i-1].t for i in range(1,p.count)))
-            self.assertTrue(all(abs(p.points[i].x)<=1.44001 for i in range(p.count)))
+            self.assertTrue(all(abs(p.points[i].x)<=0.82001 for i in range(p.count)))
             label=rows[0]['throw_category'];representatives.setdefault(label,shot)
             summary.append(dict(trial=rows[0]['trial_number'],label=label,prediction=CATEGORIES[shot.label],power=shot.power,hook=shot.hook,first_pin=p.pin+1,end_x=p.points[p.count-1].x))
         (ROOT/'build/bowling_replay_check.json').write_text(json.dumps(summary,indent=2))

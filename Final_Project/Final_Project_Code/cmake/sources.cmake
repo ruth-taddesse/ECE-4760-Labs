@@ -9,7 +9,8 @@ set(SPORTS_APP_SOURCES
     src/app/render.c
     src/ui/menu.c
     src/ui/settings.c
-    src/games/bowling/session.c)
+    src/games/bowling/session.c
+    src/games/bowling/collection.c)
 set(SPORTS_PREVIEW_SOURCES
     src/ui/draw.c
     src/games/basketball/view.c

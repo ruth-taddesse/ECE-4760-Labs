@@ -30,6 +30,15 @@ SCENES = [
     ('13_sensor_error', 1, 7, 0, 0),
     ('14_bad_capture', 1, 6, 0, 0),
     ('15_calibrating', 1, 2, 0, 0),
+    ('19_tuning_ready', 6, 1, 0, 0),
+    ('20_tuning_result', 6, 5, 0, 20),
+    ('21_tuning_countdown', 6, 3, 0, 0),
+    ('22_tuning_throw_now', 6, 4, 1, 0),
+    ('23_collection_prompt', 6, 1, 3, 0),
+    ('24_collection_review', 6, 5, 4, 20),
+    ('25_collection_saving', 6, 5, 5, 20),
+    ('26_collection_aim', 6, 5, 6, 20),
+    ('27_collection_settings', 6, 5, 7, 20),
 ]
 
 

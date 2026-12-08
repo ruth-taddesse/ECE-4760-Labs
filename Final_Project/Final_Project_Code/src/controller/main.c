@@ -7,11 +7,15 @@
 #include "hardware/adc.h"
 #include "drivers/imu/imu.h"
 #include "wireless/radio.h"
+#include "controller/orientation.h"
+#include "wireless/wifi_config.h"
 static mutex_t guard;
 static WirePacket shared;
 static uint32_t job,job_op,job_owner;
 static uint64_t last_command;
 static ImuBias bias;
+static WireSample capture[WIRE_RAW_MAX];
+static unsigned capture_count,raw_cursor;
 static bool current(uint32_t owner,uint32_t id){
     mutex_enter_blocking(&guard);bool ok=job==id&&job_owner==owner;mutex_exit(&guard);return ok;
 }
@@ -28,7 +32,7 @@ static void worker(void){
         shared.request=id;shared.target=host;
         shared.state=op==OP_CAL?CALIBRATING:op==OP_THROW&&ready?COUNTDOWN:shared.healthy?(shared.calibrated?READY:NEED_CAL):SENSOR_ERROR;
         shared.countdown=op==OP_THROW&&ready?3:0;
-        if(op==OP_THROW){shared.samples=shared.errors=shared.missed=shared.rail=0;shared.phase=0;}
+        if(op==OP_THROW){capture_count=raw_cursor=0;shared.raw_total=0;shared.samples=shared.errors=shared.missed=shared.rail=0;shared.phase=0;}
         mutex_exit(&guard);
         if(op==OP_CAL){
             bool ok=imu_calibrate(&bias);
@@ -52,9 +56,14 @@ static void worker(void){
                 unsigned gaps=(unsigned)((now-next)/10000);missed+=gaps;next+=((uint64_t)gaps+1)*10000;
                 uint64_t elapsed=now-begin;ImuReading r;bool ok=imu_read(&r);
                 if(ok){samples++;rail+=r.near_rail;}else errors++;
-                if(ok&&elapsed>=500000&&elapsed<2500000){
+                if(ok){
                     for(int j=0;j<3;j++){r.a[j]-=bias.a[j];r.g[j]-=bias.g[j];}
-                    bowl_features_add(&features,r.a,r.g,elapsed*1e-6f);
+                    controller_to_training_frame(&r);
+                    if(capture_count<WIRE_RAW_MAX){
+                        WireSample *sample=&capture[capture_count++];sample->elapsed_us=(uint32_t)elapsed;
+                        memcpy(sample->a,r.a,sizeof(r.a));memcpy(sample->g,r.g,sizeof(r.g));
+                    }
+                    if(elapsed>=500000&&elapsed<2500000)bowl_features_add(&features,r.a,r.g,elapsed*1e-6f);
                 }
                 mutex_enter_blocking(&guard);
                 shared.state=RECORDING;shared.countdown=0;shared.phase=elapsed<500000?0:elapsed<2500000?1:2;
@@ -64,7 +73,7 @@ static void worker(void){
             BowlThrow shot;
             bool valid=!errors&&!missed&&!rail&&bowl_classify(&features,&shot);
             mutex_enter_blocking(&guard);
-            if(job==id&&job_owner==host){shared.state=valid?PLAYING:BAD_CAPTURE;if(valid)shared.shot=shot;}
+            if(job==id&&job_owner==host){shared.state=valid?PLAYING:BAD_CAPTURE;if(valid){shared.shot=shot;shared.raw_total=capture_count;}}
             mutex_exit(&guard);
         }
     }
@@ -89,7 +98,7 @@ int main(void){
                 mutex_exit(&guard);
             }
         }
-        if(last_command&&now-last_command>1500000){
+        if(last_command&&now-last_command>SPORTS_COMMAND_TIMEOUT_US){
             mutex_enter_blocking(&guard);job_owner=0;job=0;job_op=OP_STOP;mutex_exit(&guard);
             last_command=0;peer=0;
         }
@@ -105,7 +114,15 @@ int main(void){
         }
         if(now>=send_at){
             unsigned x=axis(0),y=axis(1);WirePacket packet;
-            mutex_enter_blocking(&guard);shared.joy_x=x;shared.joy_y=y;shared.sequence++;packet=shared;mutex_exit(&guard);
+            mutex_enter_blocking(&guard);shared.joy_x=x;shared.joy_y=y;shared.sequence++;packet=shared;
+            packet.raw_count=0;
+            if(shared.state==PLAYING&&shared.raw_total){
+                if(raw_cursor>=shared.raw_total)raw_cursor=0;
+                packet.raw_start=raw_cursor;packet.raw_count=shared.raw_total-raw_cursor;
+                if(packet.raw_count>WIRE_RAW_CHUNK)packet.raw_count=WIRE_RAW_CHUNK;
+                memcpy(packet.raw,capture+raw_cursor,packet.raw_count*sizeof(WireSample));raw_cursor+=packet.raw_count;
+            }
+            mutex_exit(&guard);
             radio_send(&packet);send_at=now+20000;
         }
         if(now>=debug_at&&stdio_usb_connected()){
@@ -117,7 +134,7 @@ int main(void){
                    (unsigned long)snapshot.joy_x,(unsigned long)snapshot.joy_y,pressed,
                    (unsigned long)snapshot.select_count,(unsigned long)snapshot.menu_count,
                    (unsigned long)snapshot.healthy,(unsigned long)snapshot.calibrated);
-            debug_at=now+2000000;
+            debug_at=now+10000000;
         }
         sleep_us(500);
     }

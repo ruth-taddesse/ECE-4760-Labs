@@ -1,6 +1,8 @@
 #include "app/app.h"
 #include "app/input_source.h"
 #include "games/bowling/view.h"
+#include "games/bowling/session.h"
+#include "games/bowling/collection.h"
 #include "ui/menu.h"
 #include "ui/settings.h"
 #include "pico/stdlib.h"
@@ -15,6 +17,7 @@ void app_help(void){
     puts("# PICO SPORTS: USB terminal controls the VGA menus. W/S then Enter, or 1-5.");
     puts("# 1 BOWLING | 2 BASKETBALL (coming soon) | 3 CUP PONG (coming soon) | 4 SETTINGS | 5 QUIT");
     puts("# MENU: game menu | BACK: previous screen | SETTINGS: tuning | QUIT: stop session");
+    puts("# TUNE: top-down bowling tuning, joystick edits parameters, no scoring.");
     puts("# Bowling: CAL (+Z up, still 3s), then Enter/THROW. REPLAY repeats last path.");
     puts("# Capture: 3s countdown, 0.5s still, 2s THROW NOW, 0.5s still.");
     puts("# Joystick Vy ADC0: horizontal/start; Vx ADC1: vertical; SW GP28: menu select.");
@@ -31,24 +34,29 @@ void app_command(const char *input){
     for(size_t i=0;i<length&&normalized[i]!=' ';i++)
         if(normalized[i]>='a'&&normalized[i]<='z')normalized[i]-='a'-'A';
     const char *line=normalized;
+    if(collection_command(line))return;
+    if(app.collecting&&app.collection_saving){puts("ERR,Waiting for PC save; keep logger running");return;}
     if(!strcmp(line,"DIAG")){
         source_debug();
         return;
     }
-    bool busy=app.state==RECORDING||app.state==COUNTDOWN;
+    bool busy=app.state==RECORDING||app.state==COUNTDOWN||app.state==CALIBRATING;
     // Navigation may cancel a pending capture; never leave acquisition running behind a menu.
     bool home=!strcmp(line,"MENU")||!strcmp(line,"HOME");
     bool quit=!strcmp(line,"QUIT")||!strcmp(line,"Q")||!strcmp(line,"5");
     bool settings=!strcmp(line,"SETTINGS")||(!busy&&!strcmp(line,"4"));
     if(home||quit||settings||!strcmp(line,"BACK")){
-        if(busy)source_request(OP_STOP);
+        if(busy||app.view==BOWLING_TUNING_VIEW)source_request(OP_STOP);
         mutex_enter_blocking(&app_lock);
         if(busy){app.state=calibrated?READY:NEED_CAL;app.has_shot=false;}
-        if(settings){app.return_view=app.view==BOWLING_VIEW?BOWLING_VIEW:HOME_VIEW;app.view=SETTINGS_VIEW;}
+        if(app.view==BOWLING_TUNING_VIEW){app.collecting=false;collection_cancel();app.has_shot=false;app.state=calibrated?READY:NEED_CAL;}
+        if(!strcmp(line,"BACK")&&app.view==BOWLING_TUNING_VIEW)app.view=SETTINGS_VIEW;
+        else if(settings){app.return_view=app.view==BOWLING_VIEW?BOWLING_VIEW:HOME_VIEW;app.view=SETTINGS_VIEW;}
         else if(!strcmp(line,"BACK")&&app.view==SETTINGS_VIEW)app.view=app.return_view;
         else app.view=quit?QUIT_VIEW:HOME_VIEW;
         mutex_exit(&app_lock);puts("OK,navigation");return;
     }
+    if(app.collecting&&strcmp(line,"CAL")&&strcmp(line,"THROW")&&line[0]&&strcmp(line,"STOP")&&strcmp(line,"INFO")&&strcmp(line,"HELP")&&!(app.collection_review&&(!strncmp(line,"SET ",4)||!strcmp(line,"RESET")||!strcmp(line,"REPLAY")))){puts("ERR,Use collection controls; review parameters after capture");return;}
     if(!strcmp(line,"NEWGAME")){
         source_request(OP_STOP);
         mutex_enter_blocking(&app_lock);
@@ -69,19 +77,30 @@ void app_command(const char *input){
         }
         return;
     }
+    if(!strcmp(line,"TUNE") || (app.view==SETTINGS_VIEW&&!line[0])){
+        if(!line[0]&&app.view==SETTINGS_VIEW&&app.settings_index==1){app_command("BACK");return;}
+        source_request(OP_STOP);
+        mutex_enter_blocking(&app_lock);
+        app.view=BOWLING_TUNING_VIEW;app.tuning_index=0;
+        app.state=calibrated?READY:NEED_CAL;
+        if(app.has_shot)bowling_tuning_simulate();
+        mutex_exit(&app_lock);puts("OK,bowling tuning / no scoring");return;
+    }
     if(menu_handle_command(line))return;
     if(!strcmp(line,"INFO")){printf("BOWL,1,%u,%u\n",healthy,calibrated);return;}
     if(!strcmp(line,"STOP")){puts("OK,idle");return;}
     if(!strcmp(line,"HELP")){app_help();puts("OK,help");return;}
     if(!strcmp(line,"CAL")) {
         if(!healthy){puts("ERR,sensor");return;}
-        mutex_enter_blocking(&app_lock);app.view=BOWLING_VIEW;app.state=CALIBRATING;app.has_shot=false;app.is_calibrated=false;mutex_exit(&app_lock);
+        mutex_enter_blocking(&app_lock);if(app.view!=BOWLING_TUNING_VIEW)app.view=BOWLING_VIEW;app.state=CALIBRATING;app.has_shot=false;app.is_calibrated=false;mutex_exit(&app_lock);
         source_request(OP_CAL);puts("ACK,CAL - Keep controller +Z up and still; watch VGA.");return;
     }
     if(!line[0]||!strcmp(line,"THROW")) {
-        if(app.view!=BOWLING_VIEW){puts("ERR,Select Bowling from MENU first");return;}
-        if(app_playback_active()){puts("ERR,Wait for ball and pins to finish");return;}
-        if(app.game.over){app_command("NEWGAME");return;}
+        if(app.collecting&&(app.collection_review||collection_total()>=20)){puts("ERR,Review sample or finish session first");return;}
+        if(app.collecting){mutex_enter_blocking(&app_lock);collection_cancel();mutex_exit(&app_lock);}
+        if(app.view!=BOWLING_VIEW&&app.view!=BOWLING_TUNING_VIEW){puts("ERR,Select Bowling from MENU first");return;}
+        if(app.view!=BOWLING_TUNING_VIEW&&app_playback_active()){puts("ERR,Wait for ball and pins to finish");return;}
+        if(app.view!=BOWLING_TUNING_VIEW&&app.game.over){app_command("NEWGAME");return;}
         if(!healthy||!calibrated){puts("ERR,Send CAL first with sensor level +Z up");return;}
         mutex_enter_blocking(&app_lock);
         app.has_shot=false;app.samples=app.errors=app.missed=app.rail=0;

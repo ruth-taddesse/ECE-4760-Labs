@@ -11,6 +11,7 @@
 #include "app/input_source.h"
 #include "games/bowling/view.h"
 #include "games/bowling/session.h"
+#include "games/bowling/collection.h"
 #include "drivers/imu/imu.h"
 #include "pico/stdlib.h"
 #include "pico/stdio_usb.h"
@@ -102,11 +103,13 @@ int drawTextArial24(short x,short y,char *s,char c,char bg){
 }
 unsigned char *test_ui(int view,int state,unsigned selection,float seconds){
     memset(&app,0,sizeof(app));bowl_game_reset(&app.game);app.view=view;app.state=state;app.menu_index=selection;
-    if(view==BASKETBALL_VIEW&&selection==2)app.view=CUP_PONG_VIEW;app.sensor_ok=true;app.wireless_connected=true;app.tuning=bowl_defaults();app.countdown=3;app.phase=selection;
+    if(view==BASKETBALL_VIEW&&selection==2)app.view=CUP_PONG_VIEW;app.sensor_ok=true;app.is_calibrated=state!=NEED_CAL&&state!=CALIBRATING;app.wireless_connected=true;app.tuning=bowl_defaults();app.countdown=3;app.phase=selection;
+    if(view==BOWLING_TUNING_VIEW&&selection>=3){app.collecting=true;app.collection_requested=3;}
     if(state==PLAYING){
         app.has_shot=true;app.shot.power=.5f;app.shot.hook=.35f;
         shot_seed=42;bowling_finish_throw();app.animation_start=0;app.samples=300;
     }
+    if(app.collecting&&app.has_shot){collection_result();app.collection_raw=300;app.collection_saving=selection==5;app.collection_row=selection==6?4:selection==7?COLLECTION_SAVE:0;}
     mock_time=(uint64_t)(seconds*1000000);bounds_errors=0;frames=0;
     if(!setjmp(draw_done))app_render_loop();return pixels;
 }
@@ -133,11 +136,11 @@ int test_joystick_menu(void){
     memset(&app,0,sizeof(app));bowl_game_reset(&app.game);app.view=HOME_VIEW;app.state=NEED_CAL;
     app.tuning=bowl_defaults();app_input_init(0);button_changed=0;
     button_raw=button_stable=false;mock_sw=true;
-    mock_adc=4095;mock_y=2048;update_joystick(10000);
+    mock_adc=0;mock_y=2048;update_joystick(10000);
     if(app.menu_index!=1||app.tuning.start_x!=0)return 1;
     update_joystick(20000);if(app.menu_index!=1)return 2;
     mock_adc=2048;update_joystick(30000);
-    mock_y=0;update_joystick(40000);if(app.menu_index!=3)return 3;
+    mock_y=4095;update_joystick(40000);if(app.menu_index!=3)return 3;
     mock_y=2048;mock_sw=false;update_joystick(50000);
     mock_sw=true;update_joystick(60000); // bounce: no selection
     if(app.view!=HOME_VIEW)return 4;
@@ -145,7 +148,7 @@ int test_joystick_menu(void){
     if(app.view!=SETTINGS_VIEW)return 5;
     update_joystick(200000);if(app.view!=SETTINGS_VIEW)return 6;
     mock_sw=true;update_joystick(210000);update_joystick(240000);
-    mock_sw=false;update_joystick(250000);update_joystick(280000);
+    app.settings_index=1;mock_sw=false;update_joystick(250000);update_joystick(280000);
     if(app.view!=HOME_VIEW)return 7;
     mock_sw=true;button_raw=button_stable=false;
     return 0;
@@ -206,3 +209,42 @@ void source_request(unsigned op){
 void source_poll(void){}
 void source_debug(void){}
 #endif
+
+int test_tuning_flow(void){
+    memset(&app,0,sizeof(app));bowl_game_reset(&app.game);app.tuning=bowl_defaults();
+    app.view=BOWLING_VIEW;app.state=READY;healthy=calibrated=true;
+    bowl_game_record(&app.game,7);BowlGame saved=app.game;
+    app_command("SETTINGS");app_command("");
+    if(app.view!=BOWLING_TUNING_VIEW)return 1;
+    app.shot.power=.5f;app.shot.hook=.4f;app.has_shot=true;shot_seed=42;
+    bowling_finish_throw();
+    if(memcmp(&saved,&app.game,sizeof(saved))||app.path.standing!=BOWL_FULL_RACK)return 2;
+    BowlPath old=app.path;app_command("SET hook_gain 2");
+    if(memcmp(&old,&app.path,sizeof(old))==0||memcmp(&saved,&app.game,sizeof(saved)))return 3;
+    old=app.path;app_command("REPLAY");if(memcmp(&old,&app.path,sizeof(old)))return 4;
+    app_input_init(0);mock_sw=true;button_raw=button_stable=false;mock_adc=2048;mock_y=4095;
+    update_joystick(10000);if(app.tuning_index!=1)return 5;
+    mock_y=2048;mock_adc=0;update_joystick(20000);
+    if(app.tuning.aim_deg!=.25f||memcmp(&saved,&app.game,sizeof(saved)))return 6;
+    app_command("THROW");if(app.state!=COUNTDOWN)return 7;
+    app_command("BACK");if(app.view!=SETTINGS_VIEW||app.has_shot)return 8;
+    app_command("BACK");if(app.view!=BOWLING_VIEW||memcmp(&saved,&app.game,sizeof(saved)))return 9;
+    return 0;
+}
+
+#include "controller/orientation.h"
+int test_controller_orientation(void){
+    BowlFeatures original,rotated;bowl_features_reset(&original);bowl_features_reset(&rotated);
+    for(int i=0;i<200;i++){
+        ImuReading a={0};
+        a.a[0]=3*sinf(i*.07f);a.a[1]=4*cosf(i*.04f);a.a[2]=12+sinf(i*.03f);
+        a.g[0]=2*sinf(i*.03f);a.g[1]=3*cosf(i*.05f);a.g[2]=sinf(i*.06f);
+        ImuReading b=a;b.a[0]*=-1;b.a[1]*=-1;b.g[0]*=-1;b.g[1]*=-1;
+        controller_to_training_frame(&b);
+        if(memcmp(&a,&b,sizeof(a)))return 1;
+        bowl_features_add(&original,a.a,a.g,i*.01f);bowl_features_add(&rotated,b.a,b.g,i*.01f);
+    }
+    BowlThrow a,b;
+    if(!bowl_classify(&original,&a)||!bowl_classify(&rotated,&b))return 2;
+    return memcmp(&a,&b,sizeof(a))?3:0;
+}

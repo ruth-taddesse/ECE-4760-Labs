@@ -48,7 +48,9 @@ boards. One handheld is supported per ground station.
 The handheld sends joystick/status packets at about 50 Hz and captures the IMU
 locally at 100 Hz. Ground commands repeat with request and boot-session IDs.
 Results are applied once; packet sequence numbers reject duplicates and old
-results. A lost link cancels capture without consuming a roll. Reconnection
+results. Inputs freeze after 250 ms without a status packet. Both peers allow a four-second
+packet gap before cancelling the session; brief gaps retain calibration and the roll.
+A lost link cancels capture without consuming a roll. Reconnection
 starts with STOP. The packet layout is fixed in `src/wireless/wire.h`; it is
 not an authenticated network protocol.
 
@@ -59,10 +61,17 @@ Open USB serial at 115200. The banners identify the actual loaded role.
 - `Waiting for controller`: no recent valid status packet. This does not identify
   an IMU fault; a controller without an IMU can still navigate the menu.
 - `IMU unavailable` while linked: sensor initialization failed on the handheld.
-- The handheld repeats `IMU init:` with the failed probe/write/readback step.
+- The handheld repeats diagnostics every ten seconds while USB is connected.
+  USB output waits at most 1 ms for buffer space; diagnostic text may be dropped
+  if the host is slow, rather than delaying Wi-Fi. It repeats `IMU init:` with the failed probe/write/readback step.
   If 0x68 fails, it also probes 0x69 and records SDA/SCL levels. These are startup
   snapshots. Correct the wiring with power disconnected, then reboot to reprobe.
 - Ground `DIAG` prints radio counters and the last accepted remote inputs.
+  `max_poll_gap_us` is the longest gap between Wi-Fi service calls since the
+  previous diagnostic; `physics_us` is the duration of the last throw simulation.
+  Physics services Wi-Fi and sends command heartbeats every four simulation steps.
+  `input_fresh=0` indicates that stale joystick input is frozen.
+  `sta_wifi=-99` on the ground means not applicable: it is an AP, not a station.
   `rx_age_ms=-1` means no packet has been accepted. `tx_ok` means the stack
   accepted a send, not that the peer received it.
 - Ground `DIAG` also samples VGA sync for 40 ms and reports PIO/DMA activity.
@@ -73,3 +82,15 @@ Open USB serial at 115200. The banners identify the actual loaded role.
 
 If VGA says no signal, check GP16/17, common ground, cable, and input selection.
 If the wrong screen appears, verify which UF2 is loaded before changing wiring.
+
+## Rotated handheld mounting
+
+The antenna-facing grip has IMU +X left, +Y toward the player, and +Z up.
+Both joystick axes are reversed in ground-station input, including tuning.
+Controller capture subtracts native sensor bias, then maps accel and gyro
+(X,Y,Z) to (-X,-Y,Z) before classification. This matches the user-confirmed
+training grip (+X right, +Y away, +Z up); the older CSV session note
+"sensor flat, x forward" was superseded by that confirmation. Raw collection
+files and the shared sensor driver remain in native coordinates.
+Flash both wireless boards for this mounting change. Recalibrate flat with
++Z up after reboot. A different mounting rotation needs a different mapping.

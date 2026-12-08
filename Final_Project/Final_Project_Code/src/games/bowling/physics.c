@@ -1,19 +1,22 @@
 #include "bowling.h"
 #include <math.h>
 #include <string.h>
+static void (*service_hook)(void);
+void bowl_set_service_hook(void (*service)(void)){service_hook=service;}
+static void service_network(void){if(service_hook)service_hook();}
 static float clamp(float v,float lo,float hi){return fmaxf(lo,fminf(hi,v));}
-BowlTuning bowl_defaults(void) { return (BowlTuning){0,0,1,1,0.12f,0.10f,0}; }
+BowlTuning bowl_defaults(void) { return (BowlTuning){0,0,1,1,0.12f,0.45f,0}; }
 bool bowl_set(BowlTuning *t,const char *key,float v) {
     if(!isfinite(v)) return false;
     #define SET(name,lo,hi) if(!strcmp(key,#name)){if(v<lo||v>hi)return false;t->name=v;return true;}
-    SET(start_x,-1.3f,1.3f) SET(aim_deg,-10,10) SET(speed_gain,0.5f,2)
+    SET(start_x,-BOWL_START_LIMIT,BOWL_START_LIMIT) SET(aim_deg,-10,10) SET(speed_gain,0.5f,2)
     SET(hook_gain,0,3) SET(friction,0,1) SET(hook_start,0,0.9f) SET(randomness,0,1)
     #undef SET
     return false;
 }
 void bowl_pin(int index,float *x,float *y) {
     int row=0;while(index>=row+1){index-=row+1;row++;}
-    *x=(index-0.5f*row)*0.55f;*y=5.7f+row*0.476314f;
+    *x=(index-0.5f*row)*0.55f;*y=BOWL_HEAD_PIN_Y+row*0.476314f;
 }
 static float random_signed(unsigned *seed) {
     *seed=*seed*1664525u+1013904223u;
@@ -56,6 +59,7 @@ static void simulate_rack(BowlPath *p,float x,float y,float vx,float vy,float ti
     const float dt=1.0f/240.0f;
     rack_frame(p,b,time,down);
     for(unsigned step=0;step<720;step++){
+        if((step&3u)==0)service_network();
         // Resolve the first swept ball contact before advancing beyond it.
         for(int pass=0;pass<2;pass++){
             if(ball_active)for(int i=1;i<=BOWL_PIN_COUNT;i++)rack_collision(&b[0],&b[i],&down,0,i);
@@ -74,7 +78,7 @@ static void simulate_rack(BowlPath *p,float x,float y,float vx,float vy,float ti
                 float edge=BOWL_HALF_WIDTH-BOWL_BALL_RADIUS,u=1;
                 if(fabsf(nx)>edge){u=clamp(((nx>0?edge:-edge)-b[i].x)/(nx-b[i].x),0,1);p->gutter=true;ball_active=false;}
                 if(ny>=BOWL_LENGTH){float end=(BOWL_LENGTH-b[i].y)/(ny-b[i].y);if(end<u){u=end;p->gutter=false;}ball_active=false;}
-                if(ny<5.0f){ball_active=false;p->stopped=true;}
+                if(ny<BOWL_HEAD_PIN_Y-0.7f){ball_active=false;p->stopped=true;}
                 b[i].x+=(nx-b[i].x)*u;b[i].y+=(ny-b[i].y)*u;
                 if(speed<0.1f){ball_active=false;p->stopped=true;}
             }else{
@@ -82,7 +86,7 @@ static void simulate_rack(BowlPath *p,float x,float y,float vx,float vy,float ti
                 b[i].x=nx;b[i].y=ny;
                 b[i].r=(down&(1u<<(i-1)))?0.22f:BOWL_PIN_RADIUS;
                 // Pins leaving the deck are removed from further contacts.
-                if(fabsf(nx)>2.2f||ny>8.0f||ny<4.8f){b[i].vx=b[i].vy=0;b[i].r=0;}
+                if(fabsf(nx)>2.2f||ny>BOWL_LENGTH+0.5f||ny<BOWL_HEAD_PIN_Y-0.9f){b[i].vx=b[i].vy=0;b[i].r=0;}
             }
         }
         time+=dt;
@@ -102,11 +106,13 @@ void bowl_simulate_rack(const BowlThrow *s,const BowlTuning *t,unsigned seed,uns
     // At randomness=1: at most +/-0.5 degree aim and +/-2% initial speed.
     float angle=(t->aim_deg+0.5f*t->randomness*random_signed(&seed))*0.01745329252f;
     p->speed=(3.0f+3.0f*s->power)*t->speed_gain*(1+0.02f*t->randomness*random_signed(&seed));
-    p->hook_accel=1.8f*s->hook*t->hook_gain;
+    // Longer approach: retain usable hooks without automatically curving into a gutter.
+    p->hook_accel=0.65f*s->hook*t->hook_gain;
     float x=t->start_x,y=0,vx=sinf(angle)*p->speed,vy=cosf(angle)*p->speed,time=0;
     const float dt=1.0f/120;
     p->points[p->count++]=(BowlPoint){x,y,time};
     for(unsigned n=1;n<BOWL_PATH_MAX;n++) {
+        if((n&3u)==1)service_network();
         float progress=clamp((y/BOWL_LENGTH-t->hook_start)/(1-t->hook_start),0,1);
         float ramp=progress*progress*(3-2*progress);
         float speed=sqrtf(vx*vx+vy*vy);

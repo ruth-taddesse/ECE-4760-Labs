@@ -47,12 +47,12 @@ frame/roll, first contacted pin, pins down, resolved score, and game-over flag.
 Use `SET name value`; names are case-insensitive. Changes apply to the next roll.
 `RESET` restores tuning defaults without resetting the match.
 
-- `start_x`: -1.3 to 1.3; default 0.
+- `start_x`: -0.8 to 0.8; default 0.
 - `aim_deg`: -10 to 10; default 0, positive right.
 - `speed_gain`: 0.5 to 2; default 1.
 - `hook_gain`: 0 to 3; default 1, zero disables curve.
 - `friction`: 0 to 1; default 0.12.
-- `hook_start`: 0 to 0.9; default 0.10 of lane length.
+- `hook_start`: 0 to 0.9; default 0.45 of lane length.
 - `randomness`: 0 to 1; default 0.
 
 The classifier maps gesture features to game power/hook, not measured ball speed
@@ -60,3 +60,91 @@ or spin. Rack collisions are a deterministic 2D model with sliding friction and
 a knockdown threshold. Pin animation covers three seconds after first contact.
 Physics, scoring, classification, rendering, and session integration are separate
 files under `src/games/bowling/`.
+
+The lane uses arcade simulation units: 18 long and 1.96 wide, with the head pin
+16.2 units from release (previously 5.7). The longer travel makes aim and hook
+matter more; power still sets initial speed to 3?6 units/s at speed_gain=1.
+Hook acceleration is 0.65 * classified hook * hook_gain, ramping after hook_start.
+The fixed approach camera and pins use the same perspective as the ball.
+This is a gameplay model, not a regulation-dimension physical simulation.
+Camera constants are at the top of src/games/bowling/view.c; lane dimensions
+are in bowling.h. This change only requires updating SPORTS_GROUND.uf2.
+
+The 7 and 10 pin outer edges sit 0.025 units inside the gutters. Lane artwork,
+gutter detection, and starting-position limits share the narrowed lane width.
+
+## Wireless bowling tuning view
+
+Open Settings from the menu, select Bowling, then press SW. Alternatively send
+`TUNE` over the ground station USB terminal. This uses the existing wireless
+controller firmware; flash only the updated `build_wireless/SPORTS_GROUND.uf2`.
+
+The top-down plot uses the current 18 x 1.96 lane and the same full-rack physics
+as normal bowling. Its lateral display scale is enlarged 3x for readability;
+physics coordinates and gutter limits are unchanged. Blue is the complete ball
+path, white marks pins, red marks the first hit pin and the path endpoint.
+
+- Up/down selects one of the seven parameters; left/right changes its value.
+  The selected row shows its step and allowed range. Hold a direction to repeat.
+- Short SW calibrates if needed, otherwise starts the wireless countdown/capture.
+  Keep still during calibration and follow the HOLD STILL / THROW NOW cues.
+- Once a throw is captured, edits immediately recompute its full trajectory using
+  the same throw and random seed. No extra gesture is needed for each comparison.
+- Hold SW to return to Settings. BACK does the same over USB.
+- `SET name value`, `RESET`, and `REPLAY` also recompute in the tuning view.
+  Edits are locked during calibration/countdown/recording.
+
+Tuning never changes match scores or standing pins. Each tuning shot uses a full
+rack. Exiting clears the tuning trajectory and preserves the match and parameter
+values. Parameters carry into normal bowling but reset when the ground station
+reboots. This screen does not save a CSV or persist tuning to flash.
+
+## Collect 20 wireless training throws
+
+Flash **both** current wireless UF2 files (protocol v2). Connect the ground station
+USB to the PC and close Serial Monitor. From the project directory run:
+
+```powershell
+& ./.venv/Scripts/python.exe tools/collect_bowling_wireless.py --port COM6
+```
+
+Replace COM6 with the ground station's actual port. The logger opens collection
+on VGA automatically. You can also enter Settings > Bowling, scroll below the
+seven parameters to **COLLECT SAMPLES (20)** and press SW, then start the logger.
+
+There are four accepted samples per category: straight slow, straight normal,
+straight fast, hook left, hook right. The requested category is displayed before
+capture. SW calibrates if necessary, otherwise starts the usual countdown.
+
+After capture, use up/down to scroll through Label, Desired power, Desired hook,
+Start position, Aim angle, Speed gain, Hook gain, Friction, Hook start, Randomness,
+SAVE, RETRY, and SKIP. Left/right edits the selected parameter; power changes in 0.05 steps
+from 0 to 1, hook in 0.05 steps from -1 (left) to +1 (right). The complete path
+updates immediately. Select SAVE and press SW to approve. The next sample starts
+only after the logger confirms the file is on disk. A full category cannot accept
+a fifth sample. Retry captures again; Skip moves to another unfinished category
+without accepting the sample. Hold SW exits, except while waiting for disk save.
+
+All seven original tuning parameters are editable during review, including aim
+angle in 0.25-degree steps. Every edit recalculates the same throw with the same
+seed. Each CSV records the settings actually used for that sample. Randomness
+defaults to zero but is editable. Targets describe your intended result, not measured
+ball motion. Predictions are retained separately from your labels/targets.
+
+Files are saved under `data/bowling_wireless/`:
+- `samples/<sample_id>.csv`: one atomic file per accepted throw, with every
+  time-stamped, bias-corrected, training-frame accelerometer/gyro reading. Each row
+  includes phase, requested/confirmed/predicted label IDs, predicted and desired
+  power/hook, confidence, seed, lane settings, and the 13 classifier features.
+- `summary.csv`: one row per saved throw, rebuilt from those sample files.
+
+Label IDs 0..4 correspond to the five categories above. Sensor units are m/s2 and
+rad/s. The controller's current (-X,-Y,+Z) remapping is applied before transfer.
+These are corrected samples, not raw MPU register counts. The older training CSVs
+are not modified, and this does not automatically retrain or deploy a model.
+
+Restart the same command/folder to resume accepted counts and restore the most recently saved throw's settings.
+Duplicate save acknowledgements do not count twice. Incomplete radio captures must
+be retried; reconnecting does not silently accept them. A ground reboot can lose
+an unsaved sample, but accepted CSV files remain on the PC. Use
+`--output data/bowling_wireless_session2` for a new balanced session.
