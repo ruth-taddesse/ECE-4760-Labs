@@ -18,7 +18,7 @@ set(SPORTS_PREVIEW_SOURCES
     src/ui/game_hud.c
     src/games/basketball/view.c
     src/games/cup_pong/view.c)
-set(SPORTS_VIEW_SOURCES ${SPORTS_PREVIEW_SOURCES} src/games/bowling/view.c)
+set(SPORTS_VIEW_SOURCES ${SPORTS_PREVIEW_SOURCES} src/games/bowling/view.c src/games/bowling/animation.c)
 set(SPORTS_IMU_SOURCES src/drivers/imu/imu.c src/drivers/imu/mpu6050.c)
 set(SPORTS_VGA_SOURCE src/drivers/vga/vga16_graphics_v3.c)
 foreach(list_name SPORTS_MODEL_SOURCES SPORTS_APP_SOURCES SPORTS_PREVIEW_SOURCES

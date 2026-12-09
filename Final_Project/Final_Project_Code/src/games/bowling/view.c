@@ -1,4 +1,5 @@
 #include "view.h"
+#include "animation.h"
 #include "ui/draw.h"
 #include "pico/stdlib.h"
 #include <stdio.h>
@@ -10,8 +11,8 @@
 #define CAMERA_DEPTH 0.30f
 #define FOUL_LINE_Y 400
 static float perspective(float y){return 1.0f/(1.0f+CAMERA_DEPTH*y);}
-static int sx(float x,float y){return CAMERA_CENTER_X+(int)lroundf(x*CAMERA_X_SCALE*perspective(y));}
-static int sy(float y){return FOUL_LINE_Y-(int)lroundf(y*CAMERA_Y_SCALE*perspective(y));}
+int bowling_project_x(float x,float y){return CAMERA_CENTER_X+(int)lroundf(x*CAMERA_X_SCALE*perspective(y));}
+int bowling_project_y(float y){return FOUL_LINE_Y-(int)lroundf(y*CAMERA_Y_SCALE*perspective(y));}
 char bowling_roll_mark(const BowlGame *g,int f,int b){
     int n=g->rolls[f][b];if(n<0)return ' ';
     if(b==1&&g->rolls[f][0]<10&&g->rolls[f][0]+n==10)return '/';
@@ -27,7 +28,8 @@ static void draw_scorecard(const BowlGame *g){
         // Separate roll slots so e.g. 4 and 3 cannot read as "43".
         for(int b=0;b<(f==9?3:2);b++){
             char mark[2]={bowling_roll_mark(g,f,b),'\0'};
-            ui_label(x+26+b*12,55,BLACK,mark);
+            int roll_x=f==9?x+20+b*16:x+24+b*24;
+            ui_label(roll_x,55,BLACK,mark);
         }
         if(g->cumulative[f]>=0)snprintf(text,sizeof(text),"%d",g->cumulative[f]);
         else snprintf(text,sizeof(text),"--");
@@ -69,37 +71,69 @@ static void draw_pin_overview(unsigned standing){
     int length=snprintf(text,sizeof(text),"%u down / %u remaining",BOWL_PIN_COUNT-up,up);
     ui_label(538-length*3,274,BLACK,text);
 }
+typedef struct {
+    unsigned last,standing;
+    BowlBallSprite ball;
+    BowlPinSprite pins[10];
+} BowlVisual;
+static BowlVisual bowling_visual(const AppState *d,float elapsed){
+    BowlVisual v={0};
+    if(d->has_shot)while(v.last+1<d->path.count&&d->path.points[v.last+1].t<=elapsed)v.last++;
+    const BowlPinFrame *frame=NULL,*next=NULL;float blend=0;
+    if(d->has_shot&&d->path.pin_frames&&elapsed>=d->path.pins[0].t){
+        unsigned f=0;while(f+1<d->path.pin_frames&&d->path.pins[f+1].t<=elapsed)f++;
+        frame=&d->path.pins[f];
+        if(f+1<d->path.pin_frames){next=&d->path.pins[f+1];blend=fminf(1,(elapsed-frame->t)/(next->t-frame->t));}
+    }
+    unsigned rack=d->has_shot?d->path.standing:d->game.standing;
+    v.standing=rack&~(frame?frame->down:0u);
+    for(int i=0;i<10;i++){
+        if(!(rack&(1u<<i)))continue;
+        float x,y;bowl_pin(i,&x,&y);
+        if(frame){
+            x=frame->x[i];y=frame->y[i];
+            if(next){x+=(next->x[i]-x)*blend;y+=(next->y[i]-y)*blend;}
+            if(fabsf(x)>2.0f||y>BOWL_LENGTH+.3f||y<BOWL_HEAD_PIN_Y-.7f)continue;
+        }
+        v.pins[i]=(BowlPinSprite){bowling_project_x(x,y),bowling_project_y(y),true,frame&&(frame->down&(1u<<i))};
+    }
+    float x=d->has_shot?d->path.points[v.last].x:d->tuning.start_x;
+    float y=d->has_shot?d->path.points[v.last].y:0;
+    int r=(int)lroundf(BOWL_BALL_RADIUS*CAMERA_X_SCALE*perspective(y));
+    v.ball=(BowlBallSprite){bowling_project_x(x,y),bowling_project_y(y)-r,r};
+    return v;
+}
 static void draw_bowling_frame(const AppState *d,bool scene_only){
     char text[100];
     float elapsed=(float)(time_us_64()-d->animation_start)/1000000.0f;
+    BowlVisual visual=bowling_visual(d,elapsed);
+    if(scene_only&&bowling_update_sprites(d,&visual.ball,visual.pins,visual.last,visual.standing,draw_pin_overview))return;
     bool complete=d->has_shot&&elapsed>=d->path.duration;
     const BowlGame *shown=d->has_shot&&!complete?&d->before_roll:&d->game;
-    if(!scene_only){
-        clearLowFrame(0,WHITE);
-        ui_title(24,10,BLUE,"BOWLING");
-        ui_label(418,14,BLUE,"MENU / SETTINGS / QUIT");
-        ui_label(418,28,BLACK,"NEWGAME / SCORE via USB");
-        snprintf(text,sizeof(text),"Frame %u / Roll %u",shown->frame+1,shown->ball+1);
-        ui_label(200,14,BLUE,shown->over?"GAME COMPLETE":text);
-        snprintf(text,sizeof(text),"Score %u",shown->total);ui_label(200,28,BLUE,text);
-        draw_scorecard(shown);
-        const char *status="";char color=BLUE;
-        switch(d->state){
-            case NEED_CAL:status="Controller flat, +Z up. Click RED or type CAL.";break;
-            case READY:status="READY: Hold RED to bowl. UP + RED for menu.";break;
-            case CALIBRATING:status="KEEP STILL / +Z UP";break;
-            case COUNTDOWN:snprintf(text,sizeof(text),"GET READY  %u",d->countdown);status=text;break;
-            case RECORDING:status=d->phase==1?"RECORDING / release RED to finish":"HOLD STILL";color=d->phase==1?MED_GREEN:BLUE;break;
-            case PLAYING:break;
-            case BAD_CAPTURE:status="PLEASE TRY AGAIN";color=RED;break;
-            case SENSOR_ERROR:status="CHECK IMU WIRING";color=RED;break;
-        }
-        if(shown->over)status="GAME OVER: RED/Enter or NEWGAME to play again.";
-        else if(d->state==PLAYING)status=complete?"Roll complete. RED/Enter for the next roll.":"BALL IN PLAY / wait for pins to settle";
-        ui_label(26,38,color,status);
-        drawHLine(24,104,592,LIGHT_BLUE);
-        ui_label(232,112,BLUE,"APPROACH / FULL LANE");
+    clearLowFrame(0,WHITE);
+    ui_title(24,10,BLUE,"BOWLING");
+    ui_label(418,14,BLUE,"MENU / SETTINGS / QUIT");
+    ui_label(418,28,BLACK,"NEWGAME / SCORE via USB");
+    snprintf(text,sizeof(text),"Frame %u / Roll %u",shown->frame+1,shown->ball+1);
+    ui_label(200,14,BLUE,shown->over?"GAME COMPLETE":text);
+    snprintf(text,sizeof(text),"Score %u",shown->total);ui_label(200,28,BLUE,text);
+    draw_scorecard(shown);
+    const char *status="";char color=BLUE;
+    switch(d->state){
+        case NEED_CAL:status="Controller flat, +Z up. Click RED or type CAL.";break;
+        case READY:status="READY: Hold RED to bowl. UP + RED for menu.";break;
+        case CALIBRATING:status="KEEP STILL / +Z UP";break;
+        case COUNTDOWN:snprintf(text,sizeof(text),"GET READY  %u",d->countdown);status=text;break;
+        case RECORDING:status=d->phase==1?"RECORDING / release RED to finish":"HOLD STILL";color=d->phase==1?MED_GREEN:BLUE;break;
+        case PLAYING:break;
+        case BAD_CAPTURE:status="PLEASE TRY AGAIN";color=RED;break;
+        case SENSOR_ERROR:status="CHECK IMU WIRING";color=RED;break;
     }
+    if(shown->over)status="GAME OVER: RED/Enter or NEWGAME to play again.";
+    else if(d->state==PLAYING)status=complete?"Roll complete. RED/Enter for the next roll.":"BALL IN PLAY / wait for pins to settle";
+    ui_label(26,38,color,status);
+    drawHLine(24,104,592,LIGHT_BLUE);
+    ui_label(232,112,BLUE,"APPROACH / FULL LANE");
     // Match the sky blue surroundings of the basketball and cup pong scenes.
     // Animation leaves the header, scorecard, and footer intact.
     fillRect(16,124,609,306,LIGHT_BLUE);
@@ -108,84 +142,51 @@ static void draw_bowling_frame(const AppState *d,bool scene_only){
     // Visible approach behind the foul line gives a fixed, pulled-back view.
     fillRect(16,FOUL_LINE_Y,609,30,ORANGE);
     // Fill trapezoid row by row: boards converge toward the far pin deck.
-    for(int row=sy(BOWL_LENGTH);row<=FOUL_LINE_Y;row++){
+    for(int row=bowling_project_y(BOWL_LENGTH);row<=FOUL_LINE_Y;row++){
         float distance=FOUL_LINE_Y-row;
         float y=distance/(CAMERA_Y_SCALE-CAMERA_DEPTH*distance);
-        int left=sx(-BOWL_HALF_WIDTH,y),right=sx(BOWL_HALF_WIDTH,y);
+        int left=bowling_project_x(-BOWL_HALF_WIDTH,y),right=bowling_project_x(BOWL_HALF_WIDTH,y);
         int gutter=(int)(12*perspective(y));
         drawHLine(left-gutter,row,right-left+2*gutter+1,DARK_BLUE);
         drawHLine(left,row,right-left+1,ORANGE);
     }
     for(int board=0;board<=16;board++){
         float x=-BOWL_HALF_WIDTH+board*(2*BOWL_HALF_WIDTH/16);
-        drawLine(sx(x,0),sy(0),sx(x,BOWL_LENGTH),sy(BOWL_LENGTH),DARK_ORANGE);
+        drawLine(bowling_project_x(x,0),bowling_project_y(0),bowling_project_x(x,BOWL_LENGTH),bowling_project_y(BOWL_LENGTH),DARK_ORANGE);
     }
-    drawLine(sx(-BOWL_HALF_WIDTH,0),sy(0),sx(-BOWL_HALF_WIDTH,BOWL_LENGTH),sy(BOWL_LENGTH),WHITE);
-    drawLine(sx(BOWL_HALF_WIDTH,0),sy(0),sx(BOWL_HALF_WIDTH,BOWL_LENGTH),sy(BOWL_LENGTH),WHITE);
-    drawHLine(sx(-BOWL_HALF_WIDTH,0),FOUL_LINE_Y,sx(BOWL_HALF_WIDTH,0)-sx(-BOWL_HALF_WIDTH,0)+1,BLUE);
+    drawLine(bowling_project_x(-BOWL_HALF_WIDTH,0),bowling_project_y(0),bowling_project_x(-BOWL_HALF_WIDTH,BOWL_LENGTH),bowling_project_y(BOWL_LENGTH),WHITE);
+    drawLine(bowling_project_x(BOWL_HALF_WIDTH,0),bowling_project_y(0),bowling_project_x(BOWL_HALF_WIDTH,BOWL_LENGTH),bowling_project_y(BOWL_LENGTH),WHITE);
+    drawHLine(bowling_project_x(-BOWL_HALF_WIDTH,0),FOUL_LINE_Y,bowling_project_x(BOWL_HALF_WIDTH,0)-bowling_project_x(-BOWL_HALF_WIDTH,0)+1,BLUE);
     for(int i=-3;i<=3;i++){
-        int x=sx(i*(BOWL_HALF_WIDTH/5),4.5f),y=sy(4.5f);
+        int x=bowling_project_x(i*(BOWL_HALF_WIDTH/5),4.5f),y=bowling_project_y(4.5f);
         drawLine(x-3,y+4,x,y-3,BLUE);drawLine(x,y-3,x+3,y+4,BLUE);
     }
-    unsigned last=0;
     if(d->has_shot){
-        while(last+1<d->path.count&&d->path.points[last+1].t<=elapsed)last++;
-        for(unsigned i=1;i<=last;i++){
+        for(unsigned i=1;i<=visual.last;i++){
             const BowlPoint *a=&d->path.points[i-1],*b=&d->path.points[i];
-            drawLine(sx(a->x,a->y),sy(a->y),sx(b->x,b->y),sy(b->y),YELLOW);
+            drawLine(bowling_project_x(a->x,a->y),bowling_project_y(a->y),
+                     bowling_project_x(b->x,b->y),bowling_project_y(b->y),YELLOW);
         }
     }
-    const BowlPinFrame *pin_frame=NULL,*next_pin_frame=NULL;
-    float pin_blend=0;
-    if(d->has_shot&&d->path.pin_frames&&elapsed>=d->path.pins[0].t){
-        unsigned f=0;
-        while(f+1<d->path.pin_frames&&d->path.pins[f+1].t<=elapsed)f++;
-        pin_frame=&d->path.pins[f];
-        if(f+1<d->path.pin_frames){
-            next_pin_frame=&d->path.pins[f+1];
-            pin_blend=fminf(1,(elapsed-pin_frame->t)/(next_pin_frame->t-pin_frame->t));
-        }
-    }
-    // Pins and ball share the lane projection, keeping visible contacts aligned.
-    // Draw far rows first so nearer pins correctly cover farther pins.
+    bowling_cache_deck();
     for(int i=9;i>=0;i--){
-        unsigned rack=d->has_shot?d->path.standing:d->game.standing;
-        if(!(rack&(1u<<i)))continue;
-        float x,y;bowl_pin(i,&x,&y);
-        int px=sx(x,y),py=sy(y);
-        bool down=pin_frame&&(pin_frame->down&(1u<<i));
-        if(pin_frame){
-            float nx=pin_frame->x[i],ny=pin_frame->y[i];
-            if(next_pin_frame){nx+=(next_pin_frame->x[i]-nx)*pin_blend;ny+=(next_pin_frame->y[i]-ny)*pin_blend;}
-            if(fabsf(nx)>2.0f||ny>BOWL_LENGTH+0.3f||ny<BOWL_HEAD_PIN_Y-0.7f)continue;
-            px=sx(nx,ny);py=sy(ny);
+        const BowlPinSprite *pin=&visual.pins[i];
+        if(!pin->visible)continue;
+        int px=pin->x,py=pin->y;
+        if(pin->down){
+            fillRect(px-5,py-4,10,3,RED);
+            ui_fill_circle(px-5,py-2,2,RED);ui_fill_circle(px+5,py-2,2,RED);
+        }else{
+            ui_fill_circle(px,py-2,3,WHITE);ui_fill_circle(px,py-5,3,WHITE);
+            fillRect(px-1,py-10,3,6,WHITE);ui_fill_circle(px,py-12,2,WHITE);
+            drawHLine(px-1,py-9,3,RED);
         }
-        char pin_color=down?RED:WHITE;
-        if(down){
-            // Fallen pins slide on the deck as short horizontal silhouettes.
-            fillRect(px-5,py-4,10,3,pin_color);
-            ui_fill_circle(px-5,py-2,2,pin_color);
-            ui_fill_circle(px+5,py-2,2,pin_color);
-            continue;
-        }
-        ui_fill_circle(px,py-2,3,pin_color);
-        ui_fill_circle(px,py-5,3,pin_color);
-        fillRect(px-1,py-10,3,6,pin_color);
-        ui_fill_circle(px,py-12,2,pin_color);
-        drawHLine(px-1,py-9,3,RED);
-
     }
-    float x=d->has_shot?d->path.points[last].x:d->tuning.start_x;
-    float y=d->has_shot?d->path.points[last].y:0;
-    int r=(int)lroundf(BOWL_BALL_RADIUS*CAMERA_X_SCALE*perspective(y));
-    int bx=sx(x,y),by=sy(y)-r;
-    ui_fill_circle(bx,by,r,BLUE);
-    ui_fill_circle(bx-(int)lroundf(r*DISPLAY_X_CORRECTION/3),by-r/3,r/5,CYAN);
-    unsigned rack=d->has_shot?d->path.standing:d->game.standing;
-    // Use the current animation frame, never the already-scored next rack.
-    // This also preserves the final leave/strike until the next throw is set up.
-    draw_pin_overview(rack&~(pin_frame?pin_frame->down:0u));
-    if(scene_only)return;
+    const BowlBallSprite *ball=&visual.ball;
+    bowling_cache_ball(ball,visual.pins,visual.last,visual.standing);
+    ui_fill_circle(ball->x,ball->y,ball->r,BLUE);
+    ui_fill_circle(ball->x-(int)lroundf(ball->r*DISPLAY_X_CORRECTION/3),ball->y-ball->r/3,ball->r/5,CYAN);
+    draw_pin_overview(visual.standing);
     if(complete){
         fillRect(190,106,330,17,WHITE);
         if(d->path.knocked){

@@ -79,10 +79,16 @@ class BowlingTests(unittest.TestCase):
         self.assertEqual(lib.test_render_redraws(6,False),1)
         self.assertEqual(lib.test_render_redraws(6,True),2)
         self.assertEqual(lib.test_render_redraws(1,False),2)
-        self.assertEqual(lib.test_render_scene_draws(),30)
+        self.assertEqual(lib.test_render_scene_draws(),2)
 
     def test_bowling_animation_matches_full_redraw(self):
         self.assertEqual(lib.test_animation_matches_full_frame(),0)
+
+    def test_aiming_does_not_clear_screen_or_repaint_pins(self):
+        self.assertEqual(lib.test_aiming_preserves_alley(),0)
+
+    def test_incremental_aim_and_roll_frames_match_full_render(self):
+        self.assertEqual(lib.test_bowling_incremental_frames(),0)
 
     def test_pin_overview_tracks_playback_and_preserves_leave(self):
         self.assertEqual(lib.test_pin_overview_playback(),0)

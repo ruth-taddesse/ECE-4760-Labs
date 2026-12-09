@@ -29,6 +29,8 @@ static int frames;
 static int frame_limit=1;
 static bool render_timing_test,render_change;
 static unsigned frame_clears;
+static unsigned pin_writes;
+static bool render_aim;
 static unsigned scene_draws;
 static uint64_t mock_time;
 static unsigned bounds_errors;
@@ -69,18 +71,32 @@ int draw_start_signal(void){
     if(render_timing_test){
         mock_time+=33334;
         if(render_change&&frames==3)app.tuning_index++;
+        if(render_aim&&frames>1){
+            if(frames==2)pin_writes=0;
+            app.tuning.start_x=frames%2?.6f:-.6f;
+        }
     }
     return 1;
 }
-void drawPixel(short x,short y,char color){if(x>=0&&x<640&&y>=0&&y<480)pixels[y*640+x]=(unsigned char)color;else bounds_errors++;}
+void drawPixel(short x,short y,char color){
+    if(x>=240&&x<400&&y>=124&&y<168)pin_writes++;
+    if(x>=0&&x<640&&y>=0&&y<480)pixels[y*640+x]=(unsigned char)color;else bounds_errors++;
+}
+short readPixel(short x,short y){if(x>=0&&x<640&&y>=0&&y<480)return pixels[y*640+x];bounds_errors++;return 0;}
 void drawHLine(int x,int y,int w,char c){for(int i=0;i<w;i++)drawPixel(x+i,y,c);}
 void drawVLine(short x,short y,short h,char c){for(int i=0;i<h;i++)drawPixel(x,y+i,c);}
 void drawRect(short x,short y,short w,short h,char c){drawHLine(x,y,w,c);drawHLine(x,y+h-1,w,c);drawVLine(x,y,h,c);drawVLine(x+w-1,y,h,c);}
 void clearLowFrame(short top,short c){frame_clears++;for(int y=top;y<480;y++)drawHLine(0,y,640,c);}
 void fillCircle(short x,short y,short r,char c){for(int dy=-r;dy<=r;dy++)for(int dx=-r;dx<=r;dx++)if(dx*dx+dy*dy<=r*r)drawPixel(x+dx,y+dy,c);}
 void drawLine(short x0,short y0,short x1,short y1,char c){
-    int dx=abs(x1-x0),sx=x0<x1?1:-1,dy=-abs(y1-y0),sy=y0<y1?1:-1,err=dx+dy;
-    while(1){drawPixel(x0,y0,c);if(x0==x1&&y0==y1)break;int e=2*err;if(e>=dy){err+=dy;x0+=sx;}if(e<=dx){err+=dx;y0+=sy;}}
+    bool steep=abs(y1-y0)>abs(x1-x0);
+    if(steep){short t=x0;x0=y0;y0=t;t=x1;x1=y1;y1=t;}
+    if(x0>x1){short t=x0;x0=x1;x1=t;t=y0;y0=y1;y1=t;}
+    int dx=x1-x0,dy=abs(y1-y0),err=dx/2,step=y0<y1?1:-1;
+    for(;x0<=x1;x0++){
+        if(steep)drawPixel(y0,x0,c);else drawPixel(x0,y0,c);
+        err-=dy;if(err<0){y0+=step;err+=dx;}
+    }
 }
 int drawTextGLCD(short x,short y,char *s,char c,char bg){
     int start=x;
@@ -155,14 +171,60 @@ unsigned test_render_redraws(int view,bool change){
     return frame_clears;
 }
 unsigned test_render_scene_draws(void){return scene_draws;}
+int test_aiming_preserves_alley(void){
+    memset(&app,0,sizeof(app));bowl_game_reset(&app.game);
+    app.view=BOWLING_VIEW;app.state=READY;app.tuning=bowl_defaults();
+    mock_time=0;frames=0;frame_clears=0;scene_draws=0;frame_limit=60;
+    render_timing_test=true;render_change=false;render_aim=true;
+    if(!setjmp(draw_done))app_render_loop();
+    render_timing_test=false;render_aim=false;frame_limit=1;
+    if(frame_clears!=1||scene_draws!=1)return 1;
+    return pin_writes?2:0;
+}
+static uint64_t frame_hash(void){
+    uint64_t h=1469598103934665603ull;
+    for(unsigned i=0;i<sizeof(pixels);i++){h^=pixels[i];h*=1099511628211ull;}
+    return h;
+}
+int test_bowling_incremental_frames(void){
+    enum { STEPS=80 };
+    uint64_t expected[STEPS];
+    for(int scene=0;scene<7;scene++){
+        memset(&app,0,sizeof(app));bowl_game_reset(&app.game);
+        app.view=BOWLING_VIEW;app.state=PLAYING;app.tuning=bowl_defaults();
+        app.shot=(BowlThrow){.power=.5f};app.has_shot=true;
+        if(scene==1)app.shot.hook=.6f;
+        if(scene==2)app.shot.hook=-.6f;
+        if(scene==3){app.tuning.start_x=BOWL_START_LIMIT;app.tuning.aim_deg=10;}
+        if(scene==4){app.shot.power=0;app.tuning.friction=1;}
+        if(scene==5)bowl_game_record(&app.game,BOWL_FULL_RACK&~((1u<<6)|(1u<<9)));
+        if(scene==6){app.has_shot=false;app.state=READY;}
+        if(app.has_shot)bowling_finish_throw();
+        app.animation_start=0;AppState captured=app;
+        for(int i=0;i<STEPS;i++){
+            mock_time=(uint64_t)(captured.path.duration*i/STEPS*1e6f);
+            if(scene==6)app.tuning.start_x=BOWL_START_LIMIT*sinf(i*.3f);
+            draw_bowling(&app);expected[i]=frame_hash();
+        }
+        app=captured;mock_time=0;draw_bowling(&app);bounds_errors=0;
+        for(int i=1;i<STEPS;i++){
+            mock_time=(uint64_t)(captured.path.duration*i/STEPS*1e6f);
+            if(scene==6)app.tuning.start_x=BOWL_START_LIMIT*sinf(i*.3f);
+            draw_bowling_animation(&app);
+            if(frame_hash()!=expected[i])return (scene+1)*100+i;
+        }
+        if(bounds_errors)return 1000+scene;
+    }
+    return 0;
+}
 int test_animation_matches_full_frame(void){
     BowlThrow shot={.power=.5f,.hook=.35f};BowlTuning tuning=bowl_defaults();
     unsigned char *expected=malloc(sizeof(pixels));if(!expected)return 1;
     test_render(&shot,&tuning,42,.7f);memcpy(expected,pixels,sizeof(pixels));
     test_render(&shot,&tuning,42,0);
-    mock_time=700000;draw_bowling_animation(&app);
+    pin_writes=0;mock_time=700000;draw_bowling_animation(&app);
     int result=memcmp(expected,pixels,sizeof(pixels))!=0;
-    free(expected);return result;
+    free(expected);return result?1:pin_writes?2:0;
 }
 static bool overview_matches(unsigned standing){
     const int x[10]={538,525,551,512,538,564,499,525,551,577};

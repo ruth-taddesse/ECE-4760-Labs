@@ -50,13 +50,17 @@ void app_render_loop(void){
         uint64_t frame_now=time_us_64();
         if(rendered&&frame_now-rendered_at<33333)continue;
         mutex_enter_blocking(&app_lock);
+        bool aiming=rendered&&screen.view==BOWLING_VIEW&&app.view==BOWLING_VIEW&&
+            !screen.has_shot&&!app.has_shot&&screen.tuning.start_x!=app.tuning.start_x;
+        // Start position is rendered by the sprite updater, not the static UI.
+        if(aiming)screen.tuning.start_x=app.tuning.start_x;
         bool changed=!rendered||memcmp(&screen,&app,sizeof(screen))!=0;
         memcpy(&screen,&app,sizeof(screen));mutex_exit(&app_lock);
         // Tuning is static; each playable game advances its own captured path.
         bool animating=game_view(screen.view)&&screen.view!=BOWLING_TUNING_VIEW&&screen.has_shot&&
             (frame_now<screen.animation_start||(frame_now-screen.animation_start)*1e-6f<game_duration(&screen));
-        if(!changed&&!animating&&!was_animating)continue;
-        bool scene_only=!changed&&animating&&was_animating;
+        if(!changed&&!animating&&!was_animating&&!aiming)continue;
+        bool scene_only=!changed&&((animating&&was_animating)||aiming);
         was_animating=animating;rendered=true;rendered_at=frame_now;
         if(scene_only){
             if(screen.view==BASKETBALL_VIEW)draw_basketball_game(&screen,true);

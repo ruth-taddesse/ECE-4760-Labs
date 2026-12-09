@@ -31,7 +31,10 @@ from wireless packets, not from its local I2C or ADC pins.
 
 The signal is 640x480. Drawing is compressed horizontally for the lab monitor's
 16:9 / Fill mode. The ground firmware uses one 153,600-byte framebuffer to fit
-RP2040 RAM; redraws can tear. VGA currently runs with a 150 MHz system clock,
+RP2040 RAM; full-screen transitions can still tear. Bowling aiming/playback keeps
+the alley intact and composites only changed ball/pin pixels, using small saved
+background patches instead of clearing the lane on each frame.
+VGA currently runs with a 150 MHz system clock,
 which overclocks RP2040. Monitor and board stability still need bench testing.
 VGA claims PIO/DMA before Wi-Fi initialization.
 
