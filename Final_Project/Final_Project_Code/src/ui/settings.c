@@ -8,9 +8,9 @@
 #include <math.h>
 
 static const char *keys[]={"start_x","aim_deg","speed_gain","hook_gain","friction","hook_start","randomness"};
-static const float steps[]={0.02f,0.25f,0.05f,0.05f,0.01f,0.05f,0.05f};
+static const float steps[]={0.02f,0.25f,0.05f,0.05f,0.01f,0.5f,0.05f};
 static const float lows[]={-BOWL_START_LIMIT,-10,0.5f,0,0,0,0};
-static const float highs[]={BOWL_START_LIMIT,10,2,3,1,0.9f,1};
+static const float highs[]={BOWL_START_LIMIT,10,2,3,1,15.0f,1};
 static void values(const BowlTuning *t,float *v){
     v[0]=t->start_x;v[1]=t->aim_deg;v[2]=t->speed_gain;v[3]=t->hook_gain;
     v[4]=t->friction;v[5]=t->hook_start;v[6]=t->randomness;
@@ -70,6 +70,8 @@ void draw_bowling_tuning(const AppState *d){
         float x,y;bowl_pin(i,&x,&y);
         ui_fill_circle(tx(x),ty(y),2,d->has_shot&&d->path.pin==i?RED:WHITE);
     }
+    drawHLine(left,ty(d->tuning.hook_start),right-left+1,MED_GREEN);
+    ui_label(22,ty(d->tuning.hook_start)-4,MED_GREEN,"HOOK");
     ui_fill_circle(tx(d->tuning.start_x),MAP_BOTTOM,3,BLUE);
     ui_label(215,96,BLUE,"PARAMETER        VALUE     STEP");
     float v[7];values(&d->tuning,v);
@@ -99,7 +101,7 @@ void draw_bowling_tuning(const AppState *d){
         snprintf(line,sizeof(line),"Counts: %u %u %u %u %u / target 4 each",d->collection_counts[0],d->collection_counts[1],d->collection_counts[2],d->collection_counts[3],d->collection_counts[4]);ui_label(215,137,BLACK,line);
         if(total>=20){ui_label(215,180,BLUE,"SESSION COMPLETE / 20 CSVs saved");ui_label(215,205,BLACK,"Hold SW to return to Settings.");}
         else if(d->collection_review){
-            const char *names[]={"Label","Desired power","Desired hook","Start position","Aim angle (deg)","Speed gain","Hook gain","Friction","Hook start","Randomness","SAVE","RETRY","SKIP"};
+            const char *names[]={"Label","Desired power","Desired hook","Start position","Aim angle (deg)","Speed gain","Hook gain","Friction","Hook start (distance)","Randomness","SAVE","RETRY","SKIP"};
             float params[7];values(&d->tuning,params);
             unsigned first=(d->collection_row/6)*6;
             for(unsigned i=first;i<COLLECTION_ROWS&&i<first+6;i++){

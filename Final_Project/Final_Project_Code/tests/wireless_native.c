@@ -181,7 +181,7 @@ int test_collection_transfer(void){
     for(unsigned row=3;row<COLLECTION_SAVE;row++){
         app.collection_row=row;collection_adjust(1);
     }
-    if(app.tuning.start_x<=0||app.tuning.speed_gain<=1||app.tuning.hook_gain<=1||app.tuning.hook_start<=.45f||app.tuning.randomness<=0)return 11;
+    if(app.tuning.start_x<=0||app.tuning.speed_gain<=1||app.tuning.hook_gain<=1||app.tuning.hook_start<=9.0f||app.tuning.randomness<=0)return 11;
     app.collection_row=1;collection_adjust(1);if(app.target_power<.54f||app.collection_prediction.power!=.5f)return 4;
     app.collection_row=COLLECTION_SAVE;collection_select();if(!app.collection_saving||collection_total()!=0)return 5;
     char ack[100];snprintf(ack,sizeof(ack),"COLLECT_SAVED %08x-%08x-%08x",p.target,p.session,p.request);

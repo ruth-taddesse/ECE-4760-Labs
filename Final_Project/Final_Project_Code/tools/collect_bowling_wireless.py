@@ -64,10 +64,10 @@ def save_sample(folder,meta,rows):
         previous=int(row[1])
     temp=path.with_suffix('.tmp')
     with temp.open('w',newline='') as f:
-        writer=csv.DictWriter(f,fieldnames=KEYS+['coordinate_frame','phase']+RAW_KEYS);writer.writeheader()
+        writer=csv.DictWriter(f,fieldnames=KEYS+['hook_start_units','coordinate_frame','phase']+RAW_KEYS);writer.writeheader()
         for row in rows:
             elapsed=int(row[1]);phase='pre' if elapsed<500000 else 'motion' if elapsed<2500000 else 'post'
-            writer.writerow({**meta,'coordinate_frame':'bias_corrected_training_Xright_Yaway_Zup','phase':phase,**dict(zip(RAW_KEYS,row))})
+            writer.writerow({**meta,'hook_start_units':'lane_distance','coordinate_frame':'bias_corrected_training_Xright_Yaway_Zup','phase':phase,**dict(zip(RAW_KEYS,row))})
         f.flush();os.fsync(f.fileno())
     os.replace(temp,path)
     return path
@@ -87,7 +87,9 @@ def collect(device,folder):
     previous=max((folder/'samples').glob('*.csv'),key=lambda p:p.stat().st_mtime_ns,default=None)
     if previous:
         with previous.open(newline='') as f: first=next(csv.DictReader(f))
-        request(device,'COLLECT_CONFIG '+' '.join(first[k] for k in KEYS[12:19]),'OK,')
+        settings=[first[k] for k in KEYS[12:19]]
+        if first.get('hook_start_units')!='lane_distance': settings[5]=str(float(settings[5])*18)
+        request(device,'COLLECT_CONFIG '+' '.join(settings),'OK,')
     reply=request(device,'COLLECT '+' '.join(map(str,counts)),'OK,')
     print(reply);print('Use VGA: SW captures; confirm label, adjust trajectory settings, select SAVE.')
     while True:

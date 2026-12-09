@@ -52,7 +52,7 @@ Use `SET name value`; names are case-insensitive. Changes apply to the next roll
 - `speed_gain`: 0.5 to 2; default 1.
 - `hook_gain`: 0 to 3; default 1, zero disables curve.
 - `friction`: 0 to 1; default 0.12.
-- `hook_start`: 0 to 0.9; default 0.45 of lane length.
+- `hook_start`: 0 to 15 lane-distance units; default 9, adjustable in 0.5 steps.
 - `randomness`: 0 to 1; default 0.
 
 The classifier maps gesture features to game power/hook, not measured ball speed
@@ -64,7 +64,10 @@ files under `src/games/bowling/`.
 The lane uses arcade simulation units: 18 long and 1.96 wide, with the head pin
 16.2 units from release (previously 5.7). The longer travel makes aim and hook
 matter more; power still sets initial speed to 3?6 units/s at speed_gain=1.
-Hook acceleration is 0.65 * classified hook * hook_gain, ramping after hook_start.
+Hook acceleration is 0.65 * classified hook * hook_gain, ramping smoothly from zero at hook_start to full strength 4 units later.
+The default therefore develops hook between marks 9 and 13. This controls force
+onset, not an automatic return to center: aim, speed, and hook sign/strength
+determine the actual turning point. Zero hook or zero hook_gain gives no change.
 The fixed approach camera and pins use the same perspective as the ball.
 This is a gameplay model, not a regulation-dimension physical simulation.
 Camera constants are at the top of src/games/bowling/view.c; lane dimensions
@@ -148,3 +151,6 @@ Duplicate save acknowledgements do not count twice. Incomplete radio captures mu
 be retried; reconnecting does not silently accept them. A ground reboot can lose
 an unsaved sample, but accepted CSV files remain on the PC. Use
 `--output data/bowling_wireless_session2` for a new balanced session.
+
+New sample CSVs identify `hook_start_units=lane_distance`. The logger converts
+older fractional hook_start values to distance when restoring old sessions.

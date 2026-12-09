@@ -27,6 +27,7 @@ typedef struct {
 typedef struct { int label; float power, hook, certainty, peak, features[13]; } BowlThrow;
 typedef struct {
     float start_x, aim_deg, speed_gain, hook_gain, friction, hook_start, randomness;
+    // hook_start is distance from release; hook force ramps over the next 4 units.
 } BowlTuning;
 typedef struct { float x,y,t; } BowlPoint;
 typedef struct {

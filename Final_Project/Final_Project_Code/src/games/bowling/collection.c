@@ -46,9 +46,9 @@ void collection_adjust(int direction){
         if(i==2)app.target_hook=fmaxf(-1,fminf(1,app.target_hook+.05f*direction));
         if(i>=3&&i<COLLECTION_SAVE){
             const char *keys[]={"start_x","aim_deg","speed_gain","hook_gain","friction","hook_start","randomness"};
-            const float steps[]={.02f,.25f,.05f,.05f,.01f,.05f,.05f};
+            const float steps[]={.02f,.25f,.05f,.05f,.01f,.5f,.05f};
             const float lows[]={-BOWL_START_LIMIT,-10,.5f,0,0,0,0};
-            const float highs[]={BOWL_START_LIMIT,10,2,3,1,.9f,1};
+            const float highs[]={BOWL_START_LIMIT,10,2,3,1,15.0f,1};
             BowlTuning *t=&app.tuning;
             float v[]={t->start_x,t->aim_deg,t->speed_gain,t->hook_gain,t->friction,t->hook_start,t->randomness};
             unsigned j=i-3;

@@ -226,6 +226,18 @@ class BowlingTests(unittest.TestCase):
             if left.points[i].y>15.8 or right.points[i].y>15.8:break
             self.assertAlmostEqual(left.points[i].x,-right.points[i].x,places=5)
 
+    def test_hook_distance_and_zero_hook(self):
+        t=lib.bowl_defaults();t.hook_start=9
+        early=simulate(Shot(power=.5,hook=.6),t)
+        self.assertTrue(all(abs(q.x)<1e-6 for q in early.points[:early.count] if q.y<=9))
+        self.assertTrue(any(q.x>.01 for q in early.points[:early.count] if q.y>11))
+        t.hook_start=13
+        late=simulate(Shot(power=.5,hook=.6),t)
+        self.assertTrue(all(abs(q.x)<1e-6 for q in late.points[:late.count] if q.y<=13))
+        self.assertNotEqual(bytes(early),bytes(late))
+        a=simulate(Shot(power=.5,hook=0),t);t.hook_start=9
+        self.assertEqual(bytes(a),bytes(simulate(Shot(power=.5,hook=0),t)))
+
     def test_speed_gain_and_gutter(self):
         slow=simulate(Shot(power=0));fast=simulate(Shot(power=1))
         self.assertGreater(slow.points[slow.count-1].t,fast.points[fast.count-1].t)
@@ -241,7 +253,7 @@ class BowlingTests(unittest.TestCase):
         t.randomness=1
         a=simulate(shot,t,1);b=simulate(shot,t,1234567)
         self.assertNotEqual(bytes(a),bytes(b));self.assertEqual(bytes(a),bytes(simulate(shot,t,1)))
-        for key,value in [(b'aim_deg',float('nan')),(b'speed_gain',0),(b'hook_start',1),(b'unknown',1)]:
+        for key,value in [(b'aim_deg',float('nan')),(b'speed_gain',0),(b'hook_start',16),(b'unknown',1)]:
             self.assertFalse(lib.bowl_set(C.byref(t),key,value))
 
     def test_stationary_rejected(self):

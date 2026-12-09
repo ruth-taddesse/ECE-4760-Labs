@@ -5,12 +5,12 @@ static void (*service_hook)(void);
 void bowl_set_service_hook(void (*service)(void)){service_hook=service;}
 static void service_network(void){if(service_hook)service_hook();}
 static float clamp(float v,float lo,float hi){return fmaxf(lo,fminf(hi,v));}
-BowlTuning bowl_defaults(void) { return (BowlTuning){0,0,1,1,0.12f,0.45f,0}; }
+BowlTuning bowl_defaults(void) { return (BowlTuning){0,0,1,1,0.12f,9.0f,0}; }
 bool bowl_set(BowlTuning *t,const char *key,float v) {
     if(!isfinite(v)) return false;
     #define SET(name,lo,hi) if(!strcmp(key,#name)){if(v<lo||v>hi)return false;t->name=v;return true;}
     SET(start_x,-BOWL_START_LIMIT,BOWL_START_LIMIT) SET(aim_deg,-10,10) SET(speed_gain,0.5f,2)
-    SET(hook_gain,0,3) SET(friction,0,1) SET(hook_start,0,0.9f) SET(randomness,0,1)
+    SET(hook_gain,0,3) SET(friction,0,1) SET(hook_start,0,15.0f) SET(randomness,0,1)
     #undef SET
     return false;
 }
@@ -113,7 +113,7 @@ void bowl_simulate_rack(const BowlThrow *s,const BowlTuning *t,unsigned seed,uns
     p->points[p->count++]=(BowlPoint){x,y,time};
     for(unsigned n=1;n<BOWL_PATH_MAX;n++) {
         if((n&3u)==1)service_network();
-        float progress=clamp((y/BOWL_LENGTH-t->hook_start)/(1-t->hook_start),0,1);
+        float progress=clamp((y-t->hook_start)/4.0f,0,1);
         float ramp=progress*progress*(3-2*progress);
         float speed=sqrtf(vx*vx+vy*vy);
         if(speed<0.1f || vy<=0){p->stopped=true;break;}

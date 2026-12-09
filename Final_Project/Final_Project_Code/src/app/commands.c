@@ -22,7 +22,7 @@ void app_help(void){
     puts("# Capture: 3s countdown, 0.5s still, 2s THROW NOW, 0.5s still.");
     puts("# Joystick Vy ADC0: horizontal/start; Vx ADC1: vertical; SW GP28: menu select.");
     puts("# SET start_x -0.5 | SET aim_deg 1 | SET hook_gain 1.5 | SET speed_gain 1.1");
-    puts("# SET friction 0.12 | SET hook_start 0.1 | SET randomness 0 | RESET defaults");
+    puts("# SET friction 0.12 | SET hook_start 9 | SET randomness 0 | RESET defaults");
     puts("# Ten frames with strike/spare bonuses. NEWGAME resets the match; SCORE prints the scorecard.");
 }
 void app_command(const char *input){
