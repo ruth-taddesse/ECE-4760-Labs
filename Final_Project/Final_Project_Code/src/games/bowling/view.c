@@ -85,17 +85,17 @@ static void draw_bowling_frame(const AppState *d,bool scene_only){
         draw_scorecard(shown);
         const char *status="";char color=BLUE;
         switch(d->state){
-            case NEED_CAL:status="Controller flat, +Z up. Click SW or type CAL.";break;
-            case READY:status="READY: SW/Enter to bowl. Hold SW for menu.";break;
+            case NEED_CAL:status="Controller flat, +Z up. Click RED or type CAL.";break;
+            case READY:status="READY: Hold RED to bowl. UP + RED for menu.";break;
             case CALIBRATING:status="KEEP STILL / +Z UP";break;
             case COUNTDOWN:snprintf(text,sizeof(text),"GET READY  %u",d->countdown);status=text;break;
-            case RECORDING:status=d->phase==1?"THROW NOW":"HOLD STILL";color=d->phase==1?MED_GREEN:BLUE;break;
+            case RECORDING:status=d->phase==1?"RECORDING / release RED to finish":"HOLD STILL";color=d->phase==1?MED_GREEN:BLUE;break;
             case PLAYING:break;
             case BAD_CAPTURE:status="PLEASE TRY AGAIN";color=RED;break;
             case SENSOR_ERROR:status="CHECK IMU WIRING";color=RED;break;
         }
-        if(shown->over)status="GAME OVER: SW/Enter or NEWGAME to play again.";
-        else if(d->state==PLAYING)status=complete?"Roll complete. SW/Enter for the next roll.":"BALL IN PLAY / wait for pins to settle";
+        if(shown->over)status="GAME OVER: RED/Enter or NEWGAME to play again.";
+        else if(d->state==PLAYING)status=complete?"Roll complete. RED/Enter for the next roll.":"BALL IN PLAY / wait for pins to settle";
         ui_label(26,38,color,status);
         drawHLine(24,104,592,LIGHT_BLUE);
         ui_label(232,112,BLUE,"APPROACH / FULL LANE");
@@ -203,7 +203,7 @@ static void draw_bowling_frame(const AppState *d,bool scene_only){
     }else ui_label(14,446-BOTTOM_SAFE_MARGIN,BLUE,"Start with the same grip used for your training throws.");
     snprintf(text,sizeof(text),"Samples %u / I2C %u / gaps %u / rail %u",d->samples,d->errors,d->missed,d->rail);
     ui_label(350,446-BOTTOM_SAFE_MARGIN,BLACK,text);
-    if(shown->over)snprintf(text,sizeof(text),"Final score: %u / 300. Press SW/Enter to start a new game.",shown->total);
+    if(shown->over)snprintf(text,sizeof(text),"Final score: %u / 300. Press RED/Enter to start a new game.",shown->total);
     else snprintf(text,sizeof(text),"%sframe %u / roll %u / %u pins standing",d->has_shot&&!complete?"Playing: ":"Next: ",shown->frame+1,shown->ball+1,(unsigned)__builtin_popcount(shown->standing));
     ui_label(14,460-BOTTOM_SAFE_MARGIN,BLUE,text);
 }

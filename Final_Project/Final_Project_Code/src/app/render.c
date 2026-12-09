@@ -15,30 +15,30 @@ static const char *footer_hint(const AppState *d){
     if(!d->wireless_connected)return "Waiting for controller / power on handheld Pico W";
     if(game_view(d->view)){
         if(!d->sensor_ok||d->state==SENSOR_ERROR)
-            return d->view==BOWLING_TUNING_VIEW?"Wi-Fi linked / Check controller IMU / hold SW: Settings":
-                "Wi-Fi linked / Check controller IMU / hold SW: menu";
+            return d->view==BOWLING_TUNING_VIEW?"Wi-Fi linked / Check controller IMU / UP + RED: Settings":
+                "Wi-Fi linked / Check controller IMU / UP + RED: menu";
         if(d->state==CALIBRATING||d->state==COUNTDOWN||d->state==RECORDING)
-            return d->view==BOWLING_TUNING_VIEW?"Wi-Fi linked / Follow capture cues / hold SW: Settings":
-                "Wi-Fi linked / Follow capture cues / hold SW: menu";
+            return d->view==BOWLING_TUNING_VIEW?"Wi-Fi linked / Follow capture cues / UP + RED: Settings":
+                "Wi-Fi linked / Follow capture cues / UP + RED: menu";
     }
     switch(d->view){
-        case HOME_VIEW:return "Wi-Fi linked / Joystick: choose / SW: select";
-        case SETTINGS_VIEW:return "Wi-Fi linked / UP/DOWN: choose / SW: select / hold: menu";
+        case HOME_VIEW:return "Wi-Fi linked / Joystick: choose / RED: select";
+        case SETTINGS_VIEW:return "Wi-Fi linked / UP/DOWN: choose / RED: select / hold: menu";
         case BASKETBALL_VIEW:case CUP_PONG_VIEW:
-            if(!d->is_calibrated)return "Wi-Fi linked / SW: calibrate / hold SW: menu";
-            if(game_over(d))return "Wi-Fi linked / SW: new game after playback / hold: menu";
-            return "Wi-Fi linked / Joystick: aim / SW: throw / hold: menu";
-        case QUIT_VIEW:return "Wi-Fi linked / SW: play again / USB: MENU";
+            if(!d->is_calibrated)return "Wi-Fi linked / RED: calibrate / UP + RED: menu";
+            if(game_over(d))return "Wi-Fi linked / RED: new game after playback / hold: menu";
+            return "Wi-Fi linked / Joystick: aim / RED: throw / hold: menu";
+        case QUIT_VIEW:return "Wi-Fi linked / RED: play again / USB: MENU";
         case BOWLING_TUNING_VIEW:
             if(d->collecting&&d->collection_saving)return "Wi-Fi linked / Saving sample / wait for PC confirmation";
             if(d->collecting&&d->collection_review)return "Wi-Fi / UP/DOWN: choose / LEFT/RIGHT: edit / hold: Settings";
-            if(d->tuning_index==7&&!d->collecting)return "Wi-Fi / SW: start collection / hold: Settings";
-            if(!d->is_calibrated)return "Wi-Fi / SW: calibrate / hold: Settings";
-            return "Wi-Fi / SW: capture / hold: Settings / USB: SET";
+            if(d->tuning_index==7&&!d->collecting)return "Wi-Fi / RED: start collection / hold: Settings";
+            if(!d->is_calibrated)return "Wi-Fi / RED: calibrate / hold: Settings";
+            return "Wi-Fi / RED: capture / hold: Settings / USB: SET";
         case BOWLING_VIEW:
-            if(!d->is_calibrated)return "Wi-Fi linked / SW: calibrate / hold SW: menu";
-            if(d->game.over)return "Wi-Fi linked / SW: new game after playback / hold: menu";
-            return "Wi-Fi linked / SW: bowl when ready / hold SW: menu";
+            if(!d->is_calibrated)return "Wi-Fi linked / RED: calibrate / UP + RED: menu";
+            if(d->game.over)return "Wi-Fi linked / RED: new game after playback / hold: menu";
+            return "Wi-Fi linked / RED: bowl when ready / UP + RED: menu";
     }
     return "Wi-Fi linked";
 }

@@ -138,6 +138,6 @@ void draw_basketball_game(const AppState *d,bool scene_only){
 void draw_basketball_view(void){
     ui_header("BASKETBALL");draw_basketball_scene(NULL);
     ui_label(24,446-BOTTOM_SAFE_MARGIN,BLACK,"Basketball scene / play on the wireless ground station.");
-    ui_label(24,460-BOTTOM_SAFE_MARGIN,BLUE,"Press joystick SW, Enter, BACK, or MENU to return.");
+    ui_label(24,460-BOTTOM_SAFE_MARGIN,BLUE,"Press joystick RED, Enter, BACK, or MENU to return.");
 }
 

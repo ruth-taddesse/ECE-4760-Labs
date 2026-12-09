@@ -235,7 +235,7 @@ int test_toss_flow(void){
     mock_time=1000000;mock_adc=mock_y=2048;mock_sw=true;button_raw=button_stable=false;
     app_command("2");if(app.view!=BASKETBALL_VIEW||!app.basketball.initialized)return 1;
     app_command("CAL");if(app.view!=BASKETBALL_VIEW||app.state!=READY)return 2;
-    app_command("");if(app.state!=COUNTDOWN)return 3;
+    app_command("");if(app.state!=RECORDING)return 3;
     app.has_shot=true;app.shot=(BowlThrow){.power=.5f};game_finish_throw();
     if(app.basketball.score!=2||app.basketball.attempts!=1||!app_playback_active())return 4;
     app_command("THROW");if(app.state!=PLAYING)return 5;
@@ -246,7 +246,7 @@ int test_toss_flow(void){
     app_command("MENU");app_command("3");
     if(app.view!=CUP_PONG_VIEW||app.has_shot||app.cup_pong.cups!=1023)return 8;
     app_command("CAL");if(app.view!=CUP_PONG_VIEW)return 9;
-    app_command("THROW");if(app.state!=COUNTDOWN)return 10;
+    app_command("THROW");if(app.state!=RECORDING)return 10;
     app.has_shot=true;app.shot=(BowlThrow){.power=.5f};game_finish_throw();
     if(app.cup_pong.score!=1||app.cup_pong.cups==1023||app.toss.cup!=9)return 11;
     unsigned cups=app.cup_pong.cups;
@@ -273,7 +273,7 @@ int test_navigation(void){
     app_command("");if(app.view!=BOWLING_VIEW||app.state!=NEED_CAL)return 3;
     calibration_ok=false;app_command("CAL");if(app.state!=NEED_CAL||app.is_calibrated)return 4;
     calibration_ok=true;app_command("cal");if(app.state!=READY||!app.is_calibrated)return 5;
-    app_command("throw");if(app.state!=COUNTDOWN)return 6;
+    app_command("throw");if(app.state!=RECORDING)return 6;
     app_command("menu");if(app.view!=HOME_VIEW||app.state!=READY)return 7;
     app_command("1");app_command("settings");app_command("set AIM_DEG 2");
     if(app.view!=SETTINGS_VIEW||app.tuning.aim_deg!=2)return 8;
@@ -316,7 +316,7 @@ int test_match_flow(void){
     app_command("THROW");if(app.state!=PLAYING)return 2;
     app_command("MENU");app_command("1");if(memcmp(&saved,&app.game,sizeof(saved)))return 3;
     mock_time=app.animation_start+(uint64_t)(app.path.duration*1000000)+1000;
-    app_command("THROW");if(app.state!=COUNTDOWN)return 4;
+    app_command("THROW");if(app.state!=RECORDING)return 4;
     app_command("STOP");if(memcmp(&saved,&app.game,sizeof(saved)))return 5;
     app_command("NEWGAME");
     if(app.game.frame||app.game.ball||app.game.over||app.has_shot||app.game.standing!=1023)return 6;
@@ -380,7 +380,7 @@ int test_tuning_flow(void){
     update_joystick(10000);if(app.tuning_index!=1)return 5;
     mock_y=2048;mock_adc=0;update_joystick(20000);
     if(app.tuning.aim_deg!=.25f||memcmp(&saved,&app.game,sizeof(saved)))return 6;
-    app_command("THROW");if(app.state!=COUNTDOWN)return 7;
+    app_command("THROW");if(app.state!=RECORDING)return 7;
     app_command("BACK");if(app.view!=SETTINGS_VIEW||app.has_shot)return 8;
     app_command("BACK");if(app.view!=BOWLING_VIEW||memcmp(&saved,&app.game,sizeof(saved)))return 9;
     return 0;

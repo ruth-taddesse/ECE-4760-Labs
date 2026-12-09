@@ -3,13 +3,14 @@
 #include <stdbool.h>
 #define BOWL_FEATURES 13
 #define BOWL_PATH_MAX 1600
-// Corner pin centers are +/-0.825; leave 0.025 beyond their outer radius.
+// Corner pin centers are +/-0.825. Rack spacing 0.55 represents 12 inches.
+// Ball/pin diameters use USBC 8.5/4.766-inch proportions at that scale.
 #define BOWL_HALF_WIDTH 0.98f
 #define BOWL_START_LIMIT (BOWL_HALF_WIDTH-BOWL_BALL_RADIUS-0.02f)
 #define BOWL_HEAD_PIN_Y 16.2f
 #define BOWL_LENGTH 18.0f
-#define BOWL_BALL_RADIUS 0.16f
-#define BOWL_PIN_RADIUS 0.13f
+#define BOWL_BALL_RADIUS 0.195f
+#define BOWL_PIN_RADIUS 0.109f
 #define BOWL_PIN_COUNT 10
 #define BOWL_PIN_FRAMES 48
 #define BOWL_FULL_RACK ((1u << BOWL_PIN_COUNT)-1u)
@@ -27,7 +28,7 @@ typedef struct {
 typedef struct { int label; float power, hook, certainty, peak, features[13]; } BowlThrow;
 typedef struct {
     float start_x, aim_deg, speed_gain, hook_gain, friction, hook_start, randomness;
-    // hook_start is distance from release; hook force ramps over the next 4 units.
+    // hook_start is distance from release; a 4-unit hook phase precedes straight roll.
 } BowlTuning;
 typedef struct { float x,y,t; } BowlPoint;
 typedef struct {

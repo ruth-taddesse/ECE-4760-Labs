@@ -14,6 +14,9 @@ class LoggerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);m=self.meta();rows=self.rows()
             p=logger.save_sample(root,m,rows);original=p.read_bytes()
+            with p.open(newline='') as f:
+                saved=list(csv.DictReader(f))
+            self.assertTrue(all(r['phase']=='motion' and r['capture_mode']=='red_button_hold' for r in saved))
             logger.save_sample(root,m,rows);self.assertEqual(p.read_bytes(),original)
             self.assertEqual(logger.load_counts(root),[1,0,0,0,0]);logger.summary(root)
             with (root/'summary.csv').open() as f:self.assertEqual(len(list(csv.DictReader(f))),1)

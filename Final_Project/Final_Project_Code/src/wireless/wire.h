@@ -4,7 +4,7 @@
 #include <stdbool.h>
 #include "games/bowling/bowling.h"
 #define WIRE_MAGIC 0x50535031u
-#define WIRE_VERSION 2u
+#define WIRE_VERSION 3u
 enum { WIRE_COMMAND=1, WIRE_STATUS=2 };
 #include "common/control.h"
 // Native IEEE754 little-endian RP2040 peers; state values are in common/control.h.

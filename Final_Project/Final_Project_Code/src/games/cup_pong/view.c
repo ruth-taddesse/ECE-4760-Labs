@@ -83,5 +83,5 @@ void draw_cup_pong_game(const AppState *d,bool scene_only){
 void draw_cup_pong_view(void){
     ui_header("CUP PONG");draw_cup_pong_scene(NULL);
     ui_label(24,446-BOTTOM_SAFE_MARGIN,BLACK,"Cup pong scene / play on the wireless ground station.");
-    ui_label(24,460-BOTTOM_SAFE_MARGIN,BLUE,"Press joystick SW, Enter, BACK, or MENU to return.");
+    ui_label(24,460-BOTTOM_SAFE_MARGIN,BLUE,"Press joystick RED, Enter, BACK, or MENU to return.");
 }

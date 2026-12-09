@@ -97,3 +97,12 @@ training grip (+X right, +Y away, +Z up); the older CSV session note
 files and the shared sensor driver remain in native coordinates.
 Flash both wireless boards for this mounting change. Recalibrate flat with
 +Z up after reboot. A different mounting rotation needs a different mapping.
+
+## Red selection / recording button
+
+Current controller input: GP14, physical pin 19, button to GND, internal pull-up.
+The joystick SW/GP28 is unused by wireless firmware. Red replaces all selection
+and calibration clicks; in game context it records while held and finishes on
+release. UP + red navigates back without colliding with held-throw behavior.
+Flash both Pico Ws with protocol v3 firmware. This applies to the wireless pair;
+legacy wired demos retain their original controls.

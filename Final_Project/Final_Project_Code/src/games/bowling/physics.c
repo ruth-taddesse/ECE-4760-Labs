@@ -22,9 +22,24 @@ static float random_signed(unsigned *seed) {
     *seed=*seed*1664525u+1013904223u;
     return ((float)((*seed>>8)&0xffffff)/16777215.0f)*2-1;
 }
-// Rack physics is a bounded 2D game model: impulse-driven discs, not a 3D
-// reconstruction of real pin rotation. Fallen pins have a wider contact footprint.
-typedef struct { float x,y,vx,vy,r,inv_mass; } Body;
+// Bounded planar approximation: standing pins are circles; falling pins become
+// oriented capsules along their fall direction. Dimensions follow USBC ratios;
+// tipping thresholds, drag and fall time remain gameplay approximations.
+// No strike/split is awarded by a lookup rule: every down bit needs an impulse.
+typedef struct { float x,y,vx,vy,r,inv_mass; float ux,uy,half_length,fall_time; } Body;
+// Closest points of two projected pin axes. Standing pins/ball have zero length.
+static void contact_points(const Body *a,const Body *b,float *dx,float *dy){
+    float ax=a->ux*a->half_length,ay=a->uy*a->half_length;
+    float bx=b->ux*b->half_length,by=b->uy*b->half_length;
+    float rx=a->x-ax-(b->x-bx),ry=a->y-ay-(b->y-by);
+    float aa=4*(ax*ax+ay*ay),bb=4*(bx*bx+by*by),ab=4*(ax*bx+ay*by);
+    float ar=2*(ax*rx+ay*ry),br=2*(bx*rx+by*ry),s=0,t=0;
+    if(aa>1e-9f){float denom=aa*bb-ab*ab;s=denom>1e-9f?clamp((ab*br-ar*bb)/denom,0,1):0;}
+    if(bb>1e-9f){t=clamp((ab*s+br)/bb,0,1);if(aa>1e-9f)s=clamp((ab*t-ar)/aa,0,1);}
+    else if(aa>1e-9f)s=clamp(-ar/aa,0,1);
+    *dx=(b->x-bx+2*bx*t)-(a->x-ax+2*ax*s);
+    *dy=(b->y-by+2*by*t)-(a->y-ay+2*ay*s);
+}
 static void rack_frame(BowlPath *p,const Body *b,float time,unsigned down) {
     if(p->pin_frames&&p->pins[p->pin_frames-1].t>=time)return;
     if(p->pin_frames>=BOWL_PIN_FRAMES)return;
@@ -33,7 +48,8 @@ static void rack_frame(BowlPath *p,const Body *b,float time,unsigned down) {
 }
 static void rack_collision(Body *a,Body *b,unsigned *down,int ai,int bi) {
     if(a->r==0||b->r==0)return;
-    float dx=b->x-a->x,dy=b->y-a->y,r=a->r+b->r,d2=dx*dx+dy*dy;
+    float dx,dy;contact_points(a,b,&dx,&dy);
+    float r=a->r+b->r,d2=dx*dx+dy*dy;
     if(d2>r*r)return;
     float distance=sqrtf(d2),nx=distance>1e-6f?dx/distance:0;
     float ny=distance>1e-6f?dy/distance:1;
@@ -43,17 +59,17 @@ static void rack_collision(Body *a,Body *b,unsigned *down,int ai,int bi) {
     b->x+=nx*overlap*b->inv_mass;b->y+=ny*overlap*b->inv_mass;
     float relative=(b->vx-a->vx)*nx+(b->vy-a->vy)*ny;
     if(relative>=0)return; // separating contacts must not gain another impulse
-    float impulse=-(1.0f+0.45f)*relative/inverse;
+    float impulse=-(1.0f+(ai==0?0.45f:0.67f))*relative/inverse;
     a->vx-=impulse*nx*a->inv_mass;a->vy-=impulse*ny*a->inv_mass;
     b->vx+=impulse*nx*b->inv_mass;b->vy+=impulse*ny*b->inv_mass;
-    if(ai>0&&impulse*a->inv_mass>=0.30f)*down|=1u<<(ai-1);
-    if(bi>0&&impulse*b->inv_mass>=0.30f)*down|=1u<<(bi-1);
+    if(ai>0&&impulse*a->inv_mass>=0.35f)*down|=1u<<(ai-1);
+    if(bi>0&&impulse*b->inv_mass>=0.35f)*down|=1u<<(bi-1);
 }
 static void simulate_rack(BowlPath *p,float x,float y,float vx,float vy,float time,float friction) {
-    Body b[11]={{x,y,vx,vy,BOWL_BALL_RADIUS,1.0f/6.0f}};
+    Body b[11]={{x,y,vx,vy,BOWL_BALL_RADIUS,1.0f/6.8f}};
     for(int i=0;i<BOWL_PIN_COUNT;i++){
         bowl_pin(i,&b[i+1].x,&b[i+1].y);
-        b[i+1].r=(p->standing&(1u<<i))?BOWL_PIN_RADIUS:0;b[i+1].inv_mass=1.0f/1.5f;
+        b[i+1].r=(p->standing&(1u<<i))?BOWL_PIN_RADIUS:0;b[i+1].inv_mass=1.0f/1.59f;
     }
     unsigned down=0;bool ball_active=true;
     const float dt=1.0f/240.0f;
@@ -70,7 +86,7 @@ static void simulate_rack(BowlPath *p,float x,float y,float vx,float vy,float ti
         for(int i=0;i<=BOWL_PIN_COUNT;i++){
             if(i==0&&!ball_active)continue;
             float speed=sqrtf(b[i].vx*b[i].vx+b[i].vy*b[i].vy);
-            float drag=speed>0?fmaxf(0,1-(i?1.3f:friction)*dt/speed):0;
+            float drag=speed>0?fmaxf(0,1-(i?0.8f:friction)*dt/speed):0;
             b[i].vx*=drag;b[i].vy*=drag;
             if(i>0&&speed<0.03f)b[i].vx=b[i].vy=0;
             float nx=b[i].x+b[i].vx*dt,ny=b[i].y+b[i].vy*dt;
@@ -84,7 +100,15 @@ static void simulate_rack(BowlPath *p,float x,float y,float vx,float vy,float ti
             }else{
                 if(b[i].r==0)continue;
                 b[i].x=nx;b[i].y=ny;
-                b[i].r=(down&(1u<<(i-1)))?0.22f:BOWL_PIN_RADIUS;
+                if(down&(1u<<(i-1))){
+                    if(b[i].fall_time==0){
+                        float length=hypotf(b[i].vx,b[i].vy);
+                        b[i].ux=length>1e-6f?b[i].vx/length:0;b[i].uy=length>1e-6f?b[i].vy/length:1;
+                    }
+                    b[i].fall_time+=dt;
+                    b[i].half_length=0.30f*clamp(b[i].fall_time/0.18f,0,1);
+                    b[i].r=0.08f;
+                }
                 // Pins leaving the deck are removed from further contacts.
                 if(fabsf(nx)>2.2f||ny>BOWL_LENGTH+0.5f||ny<BOWL_HEAD_PIN_Y-0.9f){b[i].vx=b[i].vy=0;b[i].r=0;}
             }
@@ -114,7 +138,8 @@ void bowl_simulate_rack(const BowlThrow *s,const BowlTuning *t,unsigned seed,uns
     for(unsigned n=1;n<BOWL_PATH_MAX;n++) {
         if((n&3u)==1)service_network();
         float progress=clamp((y-t->hook_start)/4.0f,0,1);
-        float ramp=progress*progress*(3-2*progress);
+        // Smooth finite hook phase, then straight roll at the acquired entry angle.
+        float ramp=16*progress*progress*(1-progress)*(1-progress);
         float speed=sqrtf(vx*vx+vy*vy);
         if(speed<0.1f || vy<=0){p->stopped=true;break;}
         float drag=fmaxf(0,1-t->friction*dt/speed);

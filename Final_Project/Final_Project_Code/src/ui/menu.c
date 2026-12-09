@@ -39,12 +39,12 @@ void draw_menu(const AppState *d){
     ui_button(24,292,286,64,"4  SETTINGS","Aim, power, curve, calibration",d->menu_index==3);
     ui_button(330,292,286,64,"5  QUIT","Stop this session",d->menu_index==4);
     ui_label(26,386,BLACK,"Joystick: left/right across tiles; up/down changes row.");
-    ui_label(26,400,BLACK,"Press joystick SW to select the highlighted option.");
+    ui_label(26,400,BLACK,"Press joystick RED to select the highlighted option.");
     ui_label(26,416,BLACK,"USB keyboard: W/S + Enter, or 1-5, also works.");
     ui_label(26,434,d->sensor_ok?BLUE:RED,
           !d->wireless_connected?"Controller offline / IMU status unknown":
           d->sensor_ok?
-          d->is_calibrated?"Controller calibrated / ready":"Select a game, then SW or CAL to calibrate":"IMU unavailable / check wiring and reboot");
+          d->is_calibrated?"Controller calibrated / ready":"Select a game, then RED or CAL to calibrate":"IMU unavailable / check wiring and reboot");
     menu_footer();
 }
 void draw_quit(const AppState *d){
@@ -52,7 +52,7 @@ void draw_quit(const AppState *d){
     ui_title(24,110,BLUE,"THANKS FOR PLAYING");
     ui_label(26,170,BLACK,"Session stopped. It is safe to close the USB terminal.");
     ui_label(26,196,BLACK,"Settings remain in RAM until reboot.");
-    ui_button(24,290,592,64,"PLAY AGAIN","Press SW, Enter or type MENU",true);
+    ui_button(24,290,592,64,"PLAY AGAIN","Press RED, Enter or type MENU",true);
     menu_footer();
 }
 bool menu_handle_command(const char *line){

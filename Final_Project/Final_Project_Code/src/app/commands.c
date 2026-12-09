@@ -13,7 +13,7 @@
 
 void app_help(void){
     puts("# SPORTS_GROUND / Pico W / Wi-Fi AP PicoSports. Handheld joins automatically.");
-    puts("# Short SW: select, calibrate, or throw. Hold SW 1s: menu/cancel. Watch VGA cues.");
+    puts("# Short RED: select, calibrate, or throw. Joystick UP + RED: menu/cancel. Watch VGA cues.");
     puts("# DIAG: Wi-Fi/UDP counters, VGA activity, and last received joystick values.");
     puts("# PICO SPORTS: USB terminal controls the VGA menus. W/S then Enter, or 1-5.");
     puts("# 1 BOWLING | 2 BASKETBALL | 3 CUP PONG | 4 SETTINGS | 5 QUIT");
@@ -22,8 +22,8 @@ void app_help(void){
     puts("# MENU: game menu | BACK: previous screen | SETTINGS: tuning | QUIT: stop session");
     puts("# TUNE: top-down bowling tuning, joystick edits parameters, no scoring.");
     puts("# Bowling: CAL (+Z up, still 3s), then Enter/THROW. REPLAY repeats last path.");
-    puts("# Capture: 3s countdown, 0.5s still, 2s THROW NOW, 0.5s still.");
-    puts("# Joystick Vy ADC0: horizontal/start; Vx ADC1: vertical; SW GP28: menu select.");
+    puts("# Capture: Hold RED during motion (0.2-3s); release to finish.");
+    puts("# Joystick Vy ADC0: horizontal/start; Vx ADC1: vertical; RED GP14: menu select.");
     puts("# SET start_x -0.5 | SET aim_deg 1 | SET hook_gain 1.5 | SET speed_gain 1.1");
     puts("# SET friction 0.12 | SET hook_start 9 | SET randomness 0 | RESET defaults");
     puts("# Ten frames with strike/spare bonuses. NEWGAME resets the match; SCORE prints the scorecard.");
@@ -112,9 +112,9 @@ void app_command(const char *input){
         if(!healthy||!calibrated){puts("ERR,Send CAL first with sensor level +Z up");return;}
         mutex_enter_blocking(&app_lock);
         app.has_shot=false;app.samples=app.errors=app.missed=app.rail=0;
-        app.state=COUNTDOWN;app.countdown=3;
+        app.state=RECORDING;app.phase=1;app.countdown=0;
         mutex_exit(&app_lock);
-        puts("ACK,THROW - Watch VGA. Countdown 3s, hold still 0.5s, then THROW NOW.");stdio_flush();
+        puts("ACK,THROW - Hold red button during motion; release to finish (0.2 to 3 seconds).");stdio_flush();
         source_request(OP_THROW);
         return;
     }

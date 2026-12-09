@@ -3,7 +3,7 @@
 bool wire_newer(uint32_t n,uint32_t p){return (int32_t)(n-p)>0;}
 bool wire_valid(const WirePacket *p,unsigned n,unsigned kind){
     if(n!=sizeof(*p)||p->magic!=WIRE_MAGIC||p->version!=WIRE_VERSION||p->kind!=kind||!p->session)return false;
-    if(kind==WIRE_COMMAND)return p->operation<=OP_THROW;
+    if(kind==WIRE_COMMAND)return p->operation<=OP_THROW&&p->phase<=1;
     if(p->raw_total>WIRE_RAW_MAX||p->raw_count>WIRE_RAW_CHUNK||p->raw_start>p->raw_total||p->raw_start+p->raw_count>p->raw_total)return false;
     for(unsigned i=0;i<p->raw_count;i++){
         if(p->raw[i].elapsed_us>=3000000)return false;

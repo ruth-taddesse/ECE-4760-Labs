@@ -1,3 +1,10 @@
+> Current wireless controls (protocol v3): use the red button on controller GP14.
+> Hold it while throwing; release finishes the capture. There is no countdown or
+> pre/post still period. Historical countdown descriptions below are superseded.
+> Click red to select menus or start calibration. Keep still for calibration.
+> In a ready game, joystick UP + red returns to the menu (or Settings in tuning).
+> In menus/review, holding red for one second still navigates back. GP28 is unused.
+
 # Game controls
 
 The game runs on the VGA board. The handheld supplies joystick input and captured
@@ -96,7 +103,7 @@ The optional wired demo retains its basketball/cup-pong scene previews.
 Use `SET name value`; names are case-insensitive. Changes apply to the next roll.
 `RESET` restores tuning defaults without resetting the match.
 
-- `start_x`: -0.8 to 0.8; default 0.
+- `start_x`: -0.765 to 0.765; default 0.
 - `aim_deg`: -10 to 10; default 0, positive right.
 - `speed_gain`: 0.5 to 2; default 1.
 - `hook_gain`: 0 to 3; default 1, zero disables curve.
@@ -113,8 +120,9 @@ files under `src/games/bowling/`.
 The lane uses arcade simulation units: 18 long and 1.96 wide, with the head pin
 16.2 units from release (previously 5.7). The longer travel makes aim and hook
 matter more; power still sets initial speed to 3?6 units/s at speed_gain=1.
-Hook acceleration is 0.65 * classified hook * hook_gain, ramping smoothly from zero at hook_start to full strength 4 units later.
-The default therefore develops hook between marks 9 and 13. This controls force
+Hook acceleration peaks at 0.65 * classified hook * hook_gain during a smooth
+4-unit hook phase, then returns to zero for straight roll at the acquired angle.
+At hook_start=9 the hook phase spans marks 9 to 13; the current default is 9.5. This controls force
 onset, not an automatic return to center: aim, speed, and hook sign/strength
 determine the actual turning point. Zero hook or zero hook_gain gives no change.
 The fixed approach camera and pins use the same perspective as the ball.
@@ -222,3 +230,60 @@ Aim remains adjustable manually. Individual friction/hook-start edits remain in
 the CSV but are not learned as gesture properties. Treat this as experimental;
 more varied and consistently labeled throws are needed. Flash both wireless boards
 to use this model and the matching default gains. Calibration is required afterward.
+
+## Deterministic pin carry revision
+
+Research: [USBC pin-carry study](https://images.bowl.com/bowl/media/legacy/uploadedfiles/Equipment_Specs/Information/pinCarryStudy(1).pdf),
+[USBC ball-motion guidance](https://bowl.com/coaching/advanced/), and
+[USBC equipment specifications](https://bowl.com/equipment-specifications).
+The study describes a solid right pocket strike with the ball contacting 1, 3,
+5 and 9; the other pins depend on pin-to-pin contacts. Entry angle and deflection
+change those contacts. A center hit can split, but real center hits are not
+universally splits and pocket hits are not universally strikes.
+
+The planar simulation now uses ball/pin diameter ratios 8.5/4.766 inches for
+12-inch rack spacing, a 6.8 kg ball and 1.59 kg pins. Pin-pin restitution uses
+0.67 as a nominal reference; ball contact restitution is 0.45. Tipping uses a
+0.35 simulation-unit impact-velocity threshold. Fallen pins project as oriented
+capsules, gradually extending along their fall direction over 0.18 seconds,
+rather than suddenly becoming oversized discs. Fallen bodies are 0.16 wide
+with 0.60-long axes; sliding drag is 0.8 units/s2. These are bounded gameplay
+approximations, not measured 3D rigid-body calibration. No split/strike lookup,
+extra random carry, or forced knockdown masks are used. Airborne pins, sideboard
+rebounds, pin angular inertia and evolving lane oil are not modeled.
+
+A finite skid/hook/roll approximation ends lateral acceleration after four lane
+units; it no longer adds sideways acceleration all the way into the rack. The
+tuning view reports entry angle at the first collision. Randomness stays zero
+by default. Existing reviewed training trajectories may need retuning because
+pin geometry and hook motion changed; recorded classifier data is preserved.
+
+Regression scenarios: medium center release leaves 4,6,7,10; start +0.4,
+aim +2 degrees, classified hook -0.9 at power 0.5 strikes, as does its mirror.
+These are deterministic example checks, not estimates of real strike rates.
+Only the ground firmware needs updating for this physics revision.
+
+## Red button held capture
+
+Connect the active-low button between controller GP14 (physical pin 19) and GND.
+Firmware enables the internal pull-up. Do not use a pull-down for this wiring.
+Both wireless firmwares must be flashed together because protocol v3 carries
+capture-context signaling in command packets. USB THROW now also requires the
+physical red button to be held; use the button directly in normal play.
+
+In bowling, basketball, cup pong, tuning and collection, press and hold red during
+the motion, then release. A controller-side leading buffer preserves the start
+while the ground station authorizes the capture over Wi-Fi. Input is debounced
+30 ms. Every recorded sample is motion phase; there is no 3-2-1 countdown.
+Keep the joystick centered when throwing; UP + red is reserved for navigation.
+Ready status/button context may take one 100 ms heartbeat to reach the controller
+when changing screens. Too-short gestures (fewer than 20 samples at 100 Hz),
+inactive motion, I2C errors, missed samples, saturation, or holds reaching 3 seconds
+are rejected and do not consume a turn. Release after a rejected long hold before
+trying again. This bounded window retains the 300-sample buffer size.
+
+The existing learned model was trained with fixed motion windows; held gestures
+have a different duration distribution. Collect a new session using the same
+holding style to improve recognition. New CSVs use capture_mode=red_button_hold
+and label every captured row motion. Choose a new --output directory to avoid
+mixing acquisition styles within a session. Existing files remain unchanged.

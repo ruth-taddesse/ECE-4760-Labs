@@ -23,7 +23,7 @@ def parse_meta(line):
         if not math.isfinite(float(m[k])): raise ValueError('Nonfinite metadata')
     for k in ['requested_label','confirmed_label','predicted_label']:
         if int(m[k]) not in range(5): raise ValueError('Invalid label')
-    if not 150<=int(m['sample_count'])<=300: raise ValueError('Invalid sample count')
+    if not 20<=int(m['sample_count'])<=300: raise ValueError('Invalid sample count')
     if not 0<=float(m['desired_power'])<=1 or not -1<=float(m['desired_hook'])<=1: raise ValueError('Invalid target')
     return m
 
@@ -64,10 +64,10 @@ def save_sample(folder,meta,rows):
         previous=int(row[1])
     temp=path.with_suffix('.tmp')
     with temp.open('w',newline='') as f:
-        writer=csv.DictWriter(f,fieldnames=KEYS+['hook_start_units','coordinate_frame','phase']+RAW_KEYS);writer.writeheader()
+        writer=csv.DictWriter(f,fieldnames=KEYS+['capture_mode','hook_start_units','coordinate_frame','phase']+RAW_KEYS);writer.writeheader()
         for row in rows:
-            elapsed=int(row[1]);phase='pre' if elapsed<500000 else 'motion' if elapsed<2500000 else 'post'
-            writer.writerow({**meta,'hook_start_units':'lane_distance','coordinate_frame':'bias_corrected_training_Xright_Yaway_Zup','phase':phase,**dict(zip(RAW_KEYS,row))})
+            elapsed=int(row[1]);phase='motion'
+            writer.writerow({**meta,'capture_mode':'red_button_hold','hook_start_units':'lane_distance','coordinate_frame':'bias_corrected_training_Xright_Yaway_Zup','phase':phase,**dict(zip(RAW_KEYS,row))})
         f.flush();os.fsync(f.fileno())
     os.replace(temp,path)
     return path
@@ -91,7 +91,7 @@ def collect(device,folder):
         if first.get('hook_start_units')!='lane_distance': settings[5]=str(float(settings[5])*18)
         request(device,'COLLECT_CONFIG '+' '.join(settings),'OK,')
     reply=request(device,'COLLECT '+' '.join(map(str,counts)),'OK,')
-    print(reply);print('Use VGA: SW captures; confirm label, adjust trajectory settings, select SAVE.')
+    print(reply);print('Use VGA: Hold RED to capture; release to finish; confirm label, adjust trajectory settings, select SAVE.')
     while True:
         line=request(device,'COLLECT_STATUS','COLLECT_')
         if line=='COLLECT_IDLE':

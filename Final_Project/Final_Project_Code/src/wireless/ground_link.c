@@ -3,6 +3,7 @@
 #include "games/bowling/session.h"
 #include "games/bowling/collection.h"
 #include "games/session.h"
+#include "games/session.h"
 #include "ui/draw.h"
 #include "pico/stdlib.h"
 #include "radio.h"
@@ -26,7 +27,10 @@ static void source_service(void){
     if(remote_session&&now>=remote_send_at){
         WirePacket c={0};c.magic=WIRE_MAGIC;c.version=WIRE_VERSION;c.kind=WIRE_COMMAND;
         c.session=radio_session();c.sequence=(uint32_t)(now/1000);c.target=remote_session;
-        c.request=remote_request;c.operation=remote_operation;radio_send(&c);remote_send_at=now+100000;
+        c.request=remote_request;c.operation=remote_operation;
+        c.phase=game_view(app.view)&&calibrated&&!game_over(&app)&&!app_playback_active()&&
+            app.state!=CALIBRATING&&!(app.collecting&&(app.collection_review||app.collection_saving||collection_total()>=20))&&
+            !(app.view==BOWLING_TUNING_VIEW&&!app.collecting&&app.tuning_index==7);radio_send(&c);remote_send_at=now+100000;
     }
 }
 void source_poll(void){
@@ -66,7 +70,7 @@ void source_poll(void){
             if(p.target==radio_session()&&p.request==remote_request&&remote_applied!=p.request){
                 if(remote_operation==OP_CAL&&(p.state==READY||p.state==NEED_CAL||p.state==SENSOR_ERROR)){
                     remote_applied=p.request;
-                    if(p.calibrated)puts("CAL,OK - Controller calibrated. Press SW or Enter to bowl.");
+                    if(p.calibrated)puts("CAL,OK - Controller calibrated. Press RED or Enter to bowl.");
                     else printf("ERR,Calibration failed: %s\n",p.calibration_error);
                 }else if(remote_operation==OP_THROW&&(p.state==BAD_CAPTURE||p.state==NEED_CAL||p.state==SENSOR_ERROR)){
                     remote_applied=p.request;printf("ERR,Controller capture failed: I2C=%u gaps=%u rail=%u\n",p.errors,p.missed,p.rail);

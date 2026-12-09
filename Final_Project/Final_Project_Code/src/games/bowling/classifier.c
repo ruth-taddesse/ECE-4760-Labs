@@ -19,7 +19,7 @@ void bowl_features_add(BowlFeatures *f,const float a[3],const float g[3],float t
     f->previous_t=t;f->count++;
 }
 bool bowl_classify(const BowlFeatures *f,BowlThrow *r) {
-    if(f->count<150) return false;
+    if(f->count<20) return false;
     float activity=0;
     for(int j=0;j<3;j++)activity=fmaxf(activity,fmaxf(fabsf(f->low[j]),fabsf(f->high[j])));
     if(f->peak<11.5f || activity<0.6f)return false;

@@ -22,7 +22,7 @@ int test_remote_toss(void){
         p.session=77;p.sequence=1;p.state=READY;p.healthy=p.calibrated=1;p.joy_x=p.joy_y=2048;
         deliver(&p,100000);p.target=123;p.request=remote_request;p.sequence++;deliver(&p,120000);
         app_command(view==BASKETBALL_VIEW?"2":"3");app_command("THROW");
-        if(app.view!=view||remote_operation!=OP_THROW||app.state!=COUNTDOWN)return 1;
+        if(app.view!=view||remote_operation!=OP_THROW||app.state!=RECORDING)return 1;
         p.request=remote_request;p.state=PLAYING;p.shot.power=.5f;p.shot.label=1;
         p.sequence++;deliver(&p,200000);
         const TossGame *g=view==BASKETBALL_VIEW?&app.basketball:&app.cup_pong;
@@ -58,7 +58,7 @@ int test_remote(void){
     if(app.view!=BASKETBALL_VIEW)return 5; // repeated button count does not click again
     app_command("MENU");app_command("1");app_command("THROW");
     uint32_t requested=remote_request;
-    if(remote_operation!=OP_THROW||app.state!=COUNTDOWN)return 6;
+    if(remote_operation!=OP_THROW||app.state!=RECORDING)return 6;
     p.state=PLAYING;p.shot.power=.5f;p.shot.hook=0;p.shot.label=1;
     p.request=requested-1;p.sequence++;deliver(&p,200000);
     if(app.has_shot)return 7; // stale result must not bowling_replay
@@ -124,8 +124,10 @@ int test_remote_match(void){
     WirePacket p={0};p.session=111;p.healthy=p.calibrated=1;p.state=READY;p.joy_x=p.joy_y=2048;
     uint64_t now=100000;p.sequence=1;deliver(&p,now);
     p.target=123;p.request=remote_request;p.sequence++;deliver(&p,now+=20000);app_command("1");
+    mock_time+=100000;source_poll();if(sent.phase!=1)return 20;
+    app.tuning.start_x=.4f;app.tuning.aim_deg=2; // repeatable pocket strike, not a center-hit shortcut
     for(int i=0;i<12;i++){
-        app_command("THROW");if(app.state!=COUNTDOWN)return 1;
+        p.shot.hook=-.9f;app_command("THROW");if(app.state!=RECORDING)return 1;
         p.state=PLAYING;p.shot.power=.5f;p.shot.label=1;p.request=remote_request;p.sequence++;
         deliver(&p,now+=20000);
         if(app.path.knocked!=10)return 2;

@@ -10,7 +10,7 @@ void ui_title(int x,int y,char color,const char *s){
 void ui_header(const char *name){
     ui_title(24,10,BLUE,name);
     ui_label(418,14,BLUE,"MENU / SETTINGS / QUIT");
-    ui_label(418,28,BLACK,"SW / Enter: game menu");
+    ui_label(418,28,BLACK,"RED / Enter: game menu");
     drawHLine(24,46,592,LIGHT_BLUE);
 }
 void ui_fill_circle(int x,int y,int radius,char color){

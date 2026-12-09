@@ -184,8 +184,8 @@ class BowlingTests(unittest.TestCase):
         self.assertAlmostEqual(move(2200,1,.5,100),.5)
         self.assertGreater(move(0,1,0,50),0)
         self.assertLess(move(4095,1,0,50),0)
-        self.assertAlmostEqual(move(0,1,0,1000),0.8,places=5)
-        self.assertAlmostEqual(move(4095,1,0,1000),-0.8,places=5)
+        self.assertAlmostEqual(move(0,1,0,1000),0.765,places=5)
+        self.assertAlmostEqual(move(4095,1,0,1000),-0.765,places=5)
         for state in [0,2,3,4,5,7]:
             self.assertAlmostEqual(move(4095,state,.4,100),.4,places=5)
 
@@ -211,7 +211,7 @@ class BowlingTests(unittest.TestCase):
     def test_pin_chain_and_settling(self):
         p=simulate(Shot(power=.5))
         first=p.pins[0];last=p.pins[p.pin_frames-1]
-        self.assertAlmostEqual(first.t,p.points[next(i for i in range(p.count) if p.points[i].y>=15.9099)].t,places=3)
+        self.assertAlmostEqual(first.t,p.points[next(i for i in range(p.count) if p.points[i].y>=15.8959)].t,places=3)
         self.assertEqual(first.down,0)
         # Both second-row pins are outside the incoming ball's center line;
         # they must receive momentum through the rack rather than a scripted score.
@@ -229,7 +229,7 @@ class BowlingTests(unittest.TestCase):
 
     def test_collision_sweep_bounds_and_determinism(self):
         for power in (0,.5,1):
-            for start in (-0.8,-.6,0,.6,0.8):
+            for start in (-.765,-.6,0,.6,.765):
                 for aim in (-10,0,10):
                     t=lib.bowl_defaults();t.start_x=start;t.aim_deg=aim;t.speed_gain=2
                     shot=Shot(power=power)
@@ -238,10 +238,10 @@ class BowlingTests(unittest.TestCase):
                     self.assertGreater(p.count,1);self.assertLess(p.count,1600)
                     self.assertLessEqual(p.knocked,10)
                     self.assertTrue(all(math.isfinite(q.x+q.y+q.t) for q in p.points[:p.count]))
-                    self.assertTrue(all(abs(q.x)<=0.8201 for q in p.points[:p.count]))
+                    self.assertTrue(all(abs(q.x)<=0.7851 for q in p.points[:p.count]))
                     self.assertTrue(all(p.points[i].t>p.points[i-1].t for i in range(1,p.count)))
                     if p.pin<0:self.assertEqual(p.knocked,0)
-        t=lib.bowl_defaults();t.start_x=0.8;t.aim_deg=10
+        t=lib.bowl_defaults();t.start_x=.765;t.aim_deg=10
         gutter=simulate(Shot(power=1),t)
         self.assertTrue(gutter.gutter);self.assertEqual(gutter.knocked,0)
 
@@ -267,13 +267,41 @@ class BowlingTests(unittest.TestCase):
         a=simulate(Shot(power=.5,hook=0),t);t.hook_start=9
         self.assertEqual(bytes(a),bytes(simulate(Shot(power=.5,hook=0),t)))
 
+    def test_center_split_and_pocket_carry(self):
+        t=lib.bowl_defaults();self.assertEqual(t.randomness,0)
+        center=simulate(Shot(power=.5),t)
+        down=center.pins[center.pin_frames-1].down
+        self.assertEqual(center.knocked,6)
+        self.assertTrue(down&1)  # head pin down
+        self.assertFalse(down&(1<<6));self.assertFalse(down&(1<<9))  # both corners remain
+        for seed in [1,9,999]:self.assertEqual(bytes(center),bytes(simulate(Shot(power=.5),t,seed)))
+        t.start_x=.4;t.aim_deg=2
+        pocket=simulate(Shot(power=.5,hook=-.9),t)
+        self.assertEqual(pocket.knocked,10)
+        t.start_x=-.4;t.aim_deg=-2
+        mirrored=simulate(Shot(power=.5,hook=.9),t)
+        self.assertEqual(mirrored.knocked,10)
+        # This is collision carry: removing rack members cannot knock absent pins down.
+        sparse=PathResult();shot=Shot(power=.5,hook=.9)
+        lib.bowl_simulate_rack(C.byref(shot),C.byref(t),42,1,C.byref(sparse))
+        self.assertLessEqual(sparse.knocked,1)
+
+    def test_hook_finishes_in_straight_roll(self):
+        t=lib.bowl_defaults();t.hook_gain=.5;t.start_x=-.3;t.hook_start=9
+        p=simulate(Shot(power=.5,hook=.3),t)
+        angles=[]
+        for a,b in zip(p.points[:p.count-1],p.points[1:p.count]):
+            if a.y>13.1 and b.y<15.5:angles.append(math.atan2(b.x-a.x,b.y-a.y))
+        self.assertGreater(len(angles),5)
+        self.assertLess(max(angles)-min(angles),.0001)
+
     def test_speed_gain_and_gutter(self):
         slow=simulate(Shot(power=0));fast=simulate(Shot(power=1))
         self.assertGreater(slow.points[slow.count-1].t,fast.points[fast.count-1].t)
-        t=lib.bowl_defaults();t.start_x=0.8;t.aim_deg=10
+        t=lib.bowl_defaults();t.start_x=.765;t.aim_deg=10
         p=simulate(Shot(power=.5),t)
         self.assertTrue(p.gutter);self.assertEqual(p.pin,-1)
-        self.assertAlmostEqual(p.points[p.count-1].x,0.82,places=5)
+        self.assertAlmostEqual(p.points[p.count-1].x,0.785,places=5)
 
     def test_randomness_and_tuning_bounds(self):
         shot=Shot(power=.5,hook=.5);t=lib.bowl_defaults()
@@ -284,6 +312,13 @@ class BowlingTests(unittest.TestCase):
         self.assertNotEqual(bytes(a),bytes(b));self.assertEqual(bytes(a),bytes(simulate(shot,t,1)))
         for key,value in [(b'aim_deg',float('nan')),(b'speed_gain',0),(b'hook_start',16),(b'unknown',1)]:
             self.assertFalse(lib.bowl_set(C.byref(t),key,value))
+
+    def test_short_held_gesture_and_minimum_length(self):
+        f=Features();lib.bowl_features_reset(C.byref(f));shot=Shot()
+        for i in range(19):lib.bowl_features_add(C.byref(f),F3(4,3,13),F3(1,2,3),i*.01)
+        self.assertFalse(lib.bowl_classify(C.byref(f),C.byref(shot)))
+        lib.bowl_features_add(C.byref(f),F3(4,3,13),F3(1,2,3),.19)
+        self.assertTrue(lib.bowl_classify(C.byref(f),C.byref(shot)))
 
     def test_stationary_rejected(self):
         f=Features();lib.bowl_features_reset(C.byref(f))
@@ -307,7 +342,7 @@ class BowlingTests(unittest.TestCase):
             p=simulate(shot);self.assertGreater(p.count,1);self.assertLess(p.count,1600)
             self.assertTrue(all(math.isfinite(p.points[i].x+p.points[i].y+p.points[i].t) for i in range(p.count)))
             self.assertTrue(all(p.points[i].t>p.points[i-1].t for i in range(1,p.count)))
-            self.assertTrue(all(abs(p.points[i].x)<=0.82001 for i in range(p.count)))
+            self.assertTrue(all(abs(p.points[i].x)<=0.78501 for i in range(p.count)))
             label=rows[0]['throw_category'];representatives.setdefault(label,shot)
             summary.append(dict(trial=rows[0]['trial_number'],label=label,prediction=CATEGORIES[shot.label],power=shot.power,hook=shot.hook,first_pin=p.pin+1,end_x=p.points[p.count-1].x))
         (ROOT/'build/bowling_replay_check.json').write_text(json.dumps(summary,indent=2))

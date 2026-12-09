@@ -24,7 +24,7 @@ class WirelessTests(unittest.TestCase):
     def test_short_gap_preserves_session_and_calibration(self):
         self.assertEqual(lib.test_short_gap_recovery(),0)
     def test_protocol_validation(self):
-        p=Packet(magic=0x50535031,version=2,kind=2,session=42)
+        p=Packet(magic=0x50535031,version=3,kind=2,session=42)
         self.assertEqual(C.sizeof(p),520)
         self.assertTrue(lib.wire_valid(C.byref(p),520,2))
         self.assertFalse(lib.wire_valid(C.byref(p),519,2))

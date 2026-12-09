@@ -29,17 +29,17 @@ void draw_toss_hud(const AppState *d,bool basketball){
         snprintf(line,sizeof(line),"CLEAR THE RACK / Throws used %u/20 / Cups left %u",g->attempts,(unsigned)__builtin_popcount(rack));
     }
     ui_label(26,54,BLUE,line);
-    const char *status="READY / joystick aims / SW or Enter: throw";char color=BLUE;
-    if(complete){status=d->toss.made?(basketball?"BASKET! +2 / SW: next shot":"CUP! / SW: next throw"):
-        d->toss.rim?"RIM / MISSED / SW: try again":d->toss.side?"CUP SIDE / MISSED / SW: try again":
-        d->toss.backboard?"BACKBOARD / MISSED / SW: try again":"MISSED / SW: try again";}
+    const char *status="READY / joystick aims / hold RED to throw";char color=BLUE;
+    if(complete){status=d->toss.made?(basketball?"BASKET! +2 / RED: next shot":"CUP! / RED: next throw"):
+        d->toss.rim?"RIM / MISSED / RED: try again":d->toss.side?"CUP SIDE / MISSED / RED: try again":
+        d->toss.backboard?"BACKBOARD / MISSED / RED: try again":"MISSED / RED: try again";}
     if(pending)status="BALL IN PLAY / wait for the result";
-    if(!pending&&g->over)status=basketball?"CHALLENGE COMPLETE / SW: new game":!g->cups?"RACK CLEARED! / SW: new game":"OUT OF THROWS / SW: new game";
-    if(!d->is_calibrated)status="Flat +Z up / SW or CAL: calibrate";
+    if(!pending&&g->over)status=basketball?"CHALLENGE COMPLETE / RED: new game":!g->cups?"RACK CLEARED! / RED: new game":"OUT OF THROWS / RED: new game";
+    if(!d->is_calibrated)status="Flat +Z up / RED or CAL: calibrate";
     if(d->state==CALIBRATING)status="CALIBRATING / keep still / +Z up";
     if(d->state==COUNTDOWN){snprintf(line,sizeof(line),"GET READY: %u",d->countdown);status=line;}
-    if(d->state==RECORDING){status=d->phase==1?"THROW NOW":"HOLD STILL";color=d->phase==1?MED_GREEN:BLUE;}
-    if(d->state==BAD_CAPTURE){status="CAPTURE REJECTED / SW: retry";color=RED;}
+    if(d->state==RECORDING){status=d->phase==1?"RECORDING / release RED to finish":"HOLD STILL";color=d->phase==1?MED_GREEN:BLUE;}
+    if(d->state==BAD_CAPTURE){status="CAPTURE REJECTED / RED: retry";color=RED;}
     if(!d->sensor_ok||d->state==SENSOR_ERROR){status="IMU ERROR / check controller wiring";color=RED;}
     if(!d->wireless_connected){status="CONTROLLER OFFLINE / power on handheld Pico W";color=RED;}
     ui_label(26,70,color,status);
