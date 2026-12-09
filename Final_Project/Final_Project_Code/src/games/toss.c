@@ -9,7 +9,11 @@ void toss_game_reset(TossGame *g){
 void toss_cup_position(unsigned index,float *x,float *y){
     unsigned row=0,count=4;
     while(index>=count&&row<3){index-=count;row++;count--;}
-    *x=((float)index-(count-1)*.5f)*.28f;*y=2.7f-row*.45f;
+    *x=((float)index-(count-1)*.5f)*CUP_PONG_CUP_SPACING;
+    *y=CUP_PONG_RACK_BACK_Y-row*CUP_PONG_ROW_SPACING;
+}
+float toss_cup_target_y(float aim_y){
+    return CUP_PONG_RACK_FRONT_Y+(CUP_PONG_RACK_BACK_Y-CUP_PONG_RACK_FRONT_Y)*clamp(aim_y,0,1);
 }
 void toss_simulate(bool basketball,const BowlThrow *shot,float aim_x,float aim_y,
                    unsigned cups,TossPath *p){
@@ -18,13 +22,13 @@ void toss_simulate(bool basketball,const BowlThrow *shot,float aim_x,float aim_y
     float power=clamp(shot->power,0,1),hook=clamp(shot->hook,-1,1);
     float x=0,y=0,z=basketball?1.8f:.55f;
     float vy=basketball?5.6f:2.2f;
-    float target_y=basketball?6:1.35f+1.35f*clamp(aim_y,0,1);
+    float target_y=basketball?6:toss_cup_target_y(aim_y);
     float flight=target_y/vy;
     float target_x=clamp(aim_x,-1,1)*(basketball?1.8f:.65f)+hook*(basketball?.45f:.10f);
     float vx=target_x/flight;
     // Medium strength reaches the aiming marker; motion changes range/height.
     float vz=basketball?4.7f+3.5f*power:
-        (.35f-z+.5f*gravity*flight*flight)/flight+(power-.5f)*2.4f;
+        (CUP_PONG_CUP_HEIGHT-z+.5f*gravity*flight*flight)/flight+(power-.5f)*2.4f;
     unsigned bounces=0;float settled_at=-1;
     p->points[p->count++]=(TossPoint){x,y,z,0};
     for(unsigned step=1;step<TOSS_POINTS;step++){
@@ -57,29 +61,29 @@ void toss_simulate(bool basketball,const BowlThrow *shot,float aim_x,float aim_y
                 float hx=old_x+(x-old_x)*u,hy=old_y+(y-old_y)*u;
                 if(hypotf(hx,hy-6)<.4f-r){p->made=true;vx*=.2f;vy*=.2f;}
             }
-        }else if(!basketball&&!p->made&&old_z>.35f&&z<=.35f&&vz<0){
-            float u=(old_z-.35f)/(old_z-z);
+        }else if(!basketball&&!p->made&&old_z>CUP_PONG_CUP_HEIGHT&&z<=CUP_PONG_CUP_HEIGHT&&vz<0){
+            float u=(old_z-CUP_PONG_CUP_HEIGHT)/(old_z-z);
             float cx=old_x+(x-old_x)*u,cy=old_y+(y-old_y)*u;
             for(unsigned i=0;i<10;i++){
                 if(!(cups&(1u<<i)))continue;
                 float px,py;toss_cup_position(i,&px,&py);
                 float distance=hypotf(cx-px,cy-py);
                 if(distance<.10f-r){
-                    p->made=true;p->cup=(int)i;x=px;y=py;z=.30f;
+                    p->made=true;p->cup=(int)i;x=px;y=py;z=CUP_PONG_CUP_HEIGHT-.05f;
                     vx=vy=0;vz=-.2f;settled_at=t+.35f;break;
                 }
                 if(distance<.10f+r){
-                    p->rim=true;z=.35f+r;vz=fabsf(vz)*.35f;
+                    p->rim=true;z=CUP_PONG_CUP_HEIGHT+r;vz=fabsf(vz)*.35f;
                     vx+=(cx-px)*5;vy+=(cy-py)*5;break;
                 }
             }
         }
-        if(!basketball&&!p->made&&z>r&&z<.35f){
+        if(!basketball&&!p->made&&z>r&&z<CUP_PONG_CUP_HEIGHT){
             for(unsigned i=0;i<10;i++){
                 if(!(cups&(1u<<i)))continue;
                 float cx,cy;toss_cup_position(i,&cx,&cy);
                 float dx=x-cx,dy=y-cy,distance=hypotf(dx,dy);
-                float radius=.06f+.04f*z/.35f+r;
+                float radius=.06f+.04f*z/CUP_PONG_CUP_HEIGHT+r;
                 if(distance<radius&&distance>.001f){
                     float nx=dx/distance,ny=dy/distance,dot=vx*nx+vy*ny;
                     if(dot<0){vx-=1.5f*dot*nx;vy-=1.5f*dot*ny;}
@@ -88,7 +92,7 @@ void toss_simulate(bool basketball,const BowlThrow *shot,float aim_x,float aim_y
             }
         }
         // Court floor / tabletop. Off-table balls fall below the table instead.
-        bool surface=basketball||(fabsf(x)<=1.2f&&y>=0&&y<=3);
+        bool surface=basketball||(fabsf(x)<=CUP_PONG_TABLE_HALF_WIDTH&&y>=0&&y<=3);
         if(!p->made&&surface&&z<r&&vz<0){
             z=r;vz=-vz*(basketball?.55f:.6f);vx*=.8f;vy*=.8f;
             p->bounced=true;

@@ -38,9 +38,13 @@ class TossTests(unittest.TestCase):
 
     def test_every_cup_can_be_targeted_and_removed(self):
         g=Game();lib.toss_game_reset(C.byref(g))
+        positions=[]
         for index in range(10):
             x=C.c_float();y=C.c_float();lib.toss_cup_position(index,C.byref(x),C.byref(y))
-            p=simulate(False,x=x.value/.65,y=(y.value-1.35)/1.35,cups=g.cups)
+            positions.append((x.value,y.value))
+        front=min(y for x,y in positions);back=max(y for x,y in positions)
+        for index,(x,y) in enumerate(positions):
+            p=simulate(False,x=x/.65,y=(y-front)/(back-front),cups=g.cups)
             self.assertTrue(p.made,(index,p.cup))
             self.assertEqual(p.cup,index)
             lib.toss_game_record(C.byref(g),False,C.byref(p))

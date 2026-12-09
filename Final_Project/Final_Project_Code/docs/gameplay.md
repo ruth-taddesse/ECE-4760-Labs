@@ -80,6 +80,10 @@ across the table; up/down moves the target farther/nearer. The starting marker
 targets the single nearest cup. Medium strength reaches the marker; actual
 strength changes range and sideways motion changes lateral placement.
 
+The camera crops the near edge of a narrower table, with a tightly packed rack
+at the far end. Cup positions, aiming depth, and tabletop bounce limits use the
+same layout as the drawing.
+
 The ball follows an arc, can bounce on the tabletop, and can rebound from cup
 rims and sides. A cup counts only when the descending ball fits inside its
 opening. Bounced shots can count. A successful cup disappears after playback;
@@ -301,8 +305,10 @@ all tenth-frame bonus balls retained by the same player. Basketball and cup pong
 alternate after each valid throw. Each player has separate scores and progress;
 cup pong gives each player their own ten-cup rack and twenty throws. Players who
 finish are skipped. Invalid captures consume no turn. The player changes only
-after playback, so the outgoing result remains visible. Footer shows the active
-Player and each participant's score. At match end a results screen shows every
+after playback, so the outgoing result remains visible. The top banner shows the
+active player and turn status, with large scores in consistent player colors:
+P1 red, P2 dark green, P3 magenta, P4 orange, and P5 pink. A double border marks
+the active score. Menu commands sit in the bottom footer. At match end a results screen shows every
 player and highlights all tied highest scorers. Click red to start a new match
 with the same player count. NEWGAME resets all participants in the current game.
 

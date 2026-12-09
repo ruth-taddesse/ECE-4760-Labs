@@ -1,6 +1,7 @@
 #include "view.h"
 #include "animation.h"
 #include "ui/draw.h"
+#include "ui/players.h"
 #include "pico/stdlib.h"
 #include <stdio.h>
 #include <math.h>
@@ -111,12 +112,12 @@ static void draw_bowling_frame(const AppState *d,bool scene_only){
     bool complete=d->has_shot&&elapsed>=d->path.duration;
     const BowlGame *shown=d->has_shot&&!complete?&d->before_roll:&d->game;
     clearLowFrame(0,WHITE);
-    ui_title(24,10,BLUE,"BOWLING");
-    ui_label(418,14,BLUE,"MENU / SETTINGS / QUIT");
-    ui_label(418,28,BLACK,"NEWGAME / SCORE via USB");
-    snprintf(text,sizeof(text),"Frame %u / Roll %u",shown->frame+1,shown->ball+1);
-    ui_label(200,14,BLUE,shown->over?"GAME COMPLETE":text);
-    snprintf(text,sizeof(text),"Score %u",shown->total);ui_label(200,28,BLUE,text);
+    if(!ui_player_header(d,&d->multiplayer[0],"BOWLING")){
+        ui_title(24,10,BLUE,"BOWLING");
+        snprintf(text,sizeof(text),"Frame %u / Roll %u",shown->frame+1,shown->ball+1);
+        ui_label(200,14,BLUE,shown->over?"GAME COMPLETE":text);
+        snprintf(text,sizeof(text),"Score %u",shown->total);ui_label(200,28,BLUE,text);
+    }
     draw_scorecard(shown);
     const char *status="";char color=BLUE;
     switch(d->state){

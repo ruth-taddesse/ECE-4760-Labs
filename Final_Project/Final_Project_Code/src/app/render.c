@@ -22,6 +22,8 @@ static const char *footer_hint(const AppState *d){
             return d->view==BOWLING_TUNING_VIEW?"Wi-Fi linked / Follow capture cues / UP + RED: Settings":
                 "Wi-Fi linked / Follow capture cues / UP + RED: menu";
     }
+    if(game_view(d->view)&&d->view!=BOWLING_TUNING_VIEW)
+        return "Wi-Fi / USB: MENU / SETTINGS / NEWGAME / SCORE / UP + RED: menu";
     switch(d->view){
         case PLAYER_SETUP_VIEW:return "Joystick: player count / RED: start / hold: back";
         case RESULTS_VIEW:return "RED: new match / hold: main menu";
@@ -83,16 +85,6 @@ void app_render_loop(void){
             case QUIT_VIEW: draw_quit(&screen); break;
         }
         fillRect(0,460,640,20,WHITE);
-        if(game_view(screen.view)&&screen.view!=BOWLING_TUNING_VIEW){
-            const MultiplayerGame *m=game_players(&screen);
-            if(m->initialized){
-                char text[96];unsigned player=m->current;
-                snprintf(text,sizeof(text),"Player %u of %u / %s",player+1,m->count,!screen.wireless_connected?"OFFLINE":screen.turn_pending?"Finishing turn":"YOUR TURN");ui_label(14,462,BLUE,text);
-                for(unsigned i=0;i<m->count;i++){
-                    unsigned score=screen.view==BOWLING_VIEW?m->bowling[i].total:m->toss[i].score;
-                    snprintf(text,sizeof(text),"P%u:%u",i+1,score);ui_label(330+i*60,462,i==player?BLUE:BLACK,text);
-                }
-            }else ui_label(14,462,screen.wireless_connected?BLUE:RED,footer_hint(&screen));
-        }else ui_label(14,462,screen.wireless_connected?BLUE:RED,footer_hint(&screen));
+        ui_label(14,462,screen.wireless_connected?BLUE:RED,footer_hint(&screen));
     }
 }

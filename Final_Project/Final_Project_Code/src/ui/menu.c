@@ -1,6 +1,7 @@
 #include "menu.h"
 #include "app/app.h"
 #include "ui/draw.h"
+#include "ui/players.h"
 #include "games/session.h"
 #include <stdio.h>
 #include <string.h>
@@ -110,8 +111,11 @@ void draw_multiplayer_results(const AppState *d){
     for(unsigned i=0;i<m->count;i++){unsigned score=d->selected_game==BOWLING_VIEW?m->bowling[i].total:m->toss[i].score;if(score>best)best=score;}
     for(unsigned i=0;i<m->count;i++){
         unsigned score=d->selected_game==BOWLING_VIEW?m->bowling[i].total:m->toss[i].score;
-        char line[64];snprintf(line,sizeof(line),"Player %u    %u    %s",i+1,score,score==best?"WINNER":"");
-        ui_label(40,120+i*48,score==best?BLUE:BLACK,line);
+        int y=100+(int)i*52;char color=ui_player_color(i),line[40];
+        drawRect(24,y,592,44,color);
+        if(score==best)drawRect(26,y+2,588,40,color);
+        snprintf(line,sizeof(line),"PLAYER %u   %u",i+1,score);ui_title(40,y+10,color,line);
+        if(score==best)ui_label(470,y+18,color,"WINNER");
     }
     ui_label(26,402,BLUE,"Tied highest scores share the win.");
     ui_label(26,428,BLACK,"Click RED: play again / hold RED: main menu");

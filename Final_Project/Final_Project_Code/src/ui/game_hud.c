@@ -1,5 +1,6 @@
 #include "game_hud.h"
 #include "draw.h"
+#include "players.h"
 #include "pico/stdlib.h"
 #include <stdio.h>
 
@@ -17,13 +18,16 @@ void draw_toss_hud(const AppState *d,bool basketball){
     const TossGame *g=basketball?&d->basketball:&d->cup_pong;
     bool complete=toss_complete(d),pending=d->has_shot&&!complete;
     char line[100];
-    ui_title(24,10,BLUE,basketball?"BASKETBALL":"CUP PONG");
-    ui_label(418,14,BLUE,"MENU / SETTINGS / NEWGAME");
-    ui_label(418,28,BLACK,"USB: CAL / THROW / SCORE");
+    const char *name=basketball?"BASKETBALL":"CUP PONG";
+    bool player_header=ui_player_header(d,&d->multiplayer[basketball?1:2],name);
+    if(!player_header)ui_title(24,10,BLUE,name);
     drawHLine(24,46,592,LIGHT_BLUE);
     unsigned score=g->score;
     if(pending&&d->toss.made)score-=basketball?2:1;
-    if(basketball)snprintf(line,sizeof(line),"10-SHOT CHALLENGE / Shots used %u/10 / Score %u",g->attempts,score);
+    if(basketball){
+        if(player_header)snprintf(line,sizeof(line),"10-SHOT CHALLENGE / Shots used %u/10",g->attempts);
+        else snprintf(line,sizeof(line),"10-SHOT CHALLENGE / Shots used %u/10 / Score %u",g->attempts,score);
+    }
     else{
         unsigned rack=pending?d->toss.cups_before:g->cups;
         snprintf(line,sizeof(line),"CLEAR THE RACK / Throws used %u/20 / Cups left %u",g->attempts,(unsigned)__builtin_popcount(rack));

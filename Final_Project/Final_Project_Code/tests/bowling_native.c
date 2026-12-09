@@ -145,11 +145,22 @@ unsigned char *test_ui(int view,int state,unsigned selection,float seconds){
         app.selected_game=BOWLING_VIEW;MultiplayerGame *m=&app.multiplayer[0];m->count=5;m->initialized=m->finished=true;
         for(unsigned i=0;i<5;i++)m->bowling[i].total=i==2?180:120+i*5;
     }
-    if(selection==15&&game_view(view)){
-        app.selected_game=view;game_start_players(5);
-        for(unsigned i=0;i<5;i++){
-            app.multiplayer[view==BOWLING_VIEW?0:view==BASKETBALL_VIEW?1:2].bowling[i].total=100+i;
+    if((selection==15||selection==16)&&game_view(view)){
+        app.selected_game=view;game_start_players(selection==16?2:5);
+        MultiplayerGame *m=&app.multiplayer[view==BOWLING_VIEW?0:view==BASKETBALL_VIEW?1:2];
+        for(unsigned i=0;i<m->count;i++){
+            if(view==BOWLING_VIEW){
+                for(unsigned f=0;f<i+3;f++)bowl_game_record(&m->bowling[i],BOWL_FULL_RACK);
+                bowl_game_record(&m->bowling[i],0x7fu);bowl_game_record(&m->bowling[i],0x180u);
+            }else{
+                m->toss[i].attempts=i+1;m->toss[i].score=(i+1)*(view==BASKETBALL_VIEW?2:1);
+                if(view==CUP_PONG_VIEW)m->toss[i].cups&=~((1u<<(i+1))-1);
+            }
         }
+        m->current=selection==16?1:0;
+        if(view==BOWLING_VIEW)app.game=m->bowling[m->current];
+        else if(view==BASKETBALL_VIEW)app.basketball=m->toss[m->current];
+        else app.cup_pong=m->toss[m->current];
     }
     if(state==PLAYING){
         app.has_shot=true;app.shot.power=.5f;app.shot.hook=.35f;
