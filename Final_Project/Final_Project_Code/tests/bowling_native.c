@@ -336,6 +336,7 @@ unsigned char *test_match_ui(int scenario){
     app.tuning=bowl_defaults();app.view=BOWLING_VIEW;app.state=READY;app.sensor_ok=app.is_calibrated=app.wireless_connected=true;
     if(scenario==0)bowl_game_record(&app.game,0xfu);
     else if(scenario==3)bowl_game_record(&app.game,BOWL_FULL_RACK&~((1u<<6)|(1u<<9)));
+    else if(scenario==4){bowl_game_record(&app.game,0xfu);bowl_game_record(&app.game,0x70u);}
     else{
         for(int i=0;i<(scenario==2?12:10);i++)bowl_game_record(&app.game,BOWL_FULL_RACK);
         if(scenario==1)bowl_game_record(&app.game,0x7fu);

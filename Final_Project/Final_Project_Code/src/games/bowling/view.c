@@ -24,8 +24,11 @@ static void draw_scorecard(const BowlGame *g){
         bool active=!g->over&&(unsigned)f==g->frame;
         drawRect(x,52,60,44,active?BLUE:LIGHT_BLUE);
         snprintf(text,sizeof(text),"%d",f+1);ui_label(x+3,55,BLUE,text);
-        snprintf(text,sizeof(text),"%c%c%c",bowling_roll_mark(g,f,0),bowling_roll_mark(g,f,1),f==9?bowling_roll_mark(g,f,2):' ');
-        ui_label(x+30,55,BLACK,text);
+        // Separate roll slots so e.g. 4 and 3 cannot read as "43".
+        for(int b=0;b<(f==9?3:2);b++){
+            char mark[2]={bowling_roll_mark(g,f,b),'\0'};
+            ui_label(x+26+b*12,55,BLACK,mark);
+        }
         if(g->cumulative[f]>=0)snprintf(text,sizeof(text),"%d",g->cumulative[f]);
         else snprintf(text,sizeof(text),"--");
         ui_label(x+23,79,active?BLUE:BLACK,text);

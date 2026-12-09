@@ -92,7 +92,7 @@ def main():
                (255 if i & 8 else 0, (i & 3) * 85, 255 if i & 4 else 0)]
     lib.test_match_ui.argtypes=[C.c_int]
     lib.test_match_ui.restype=C.POINTER(C.c_ubyte)
-    match_scenes=['16_second_roll','17_tenth_bonus','18_game_over','47_seven_ten_split']
+    match_scenes=['16_second_roll','17_tenth_bonus','18_game_over','47_seven_ten_split','48_two_roll_frame']
     all_scenes=SCENES+[(name,-1,i,0,0) for i,name in enumerate(match_scenes)]
     height=((len(all_scenes)+2)//3)*504
     sheet = Image.new('RGB', (1920, height), '#151c22')
