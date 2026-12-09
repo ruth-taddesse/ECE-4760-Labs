@@ -1,14 +1,16 @@
 #include "animation.h"
 #include "ui/draw.h"
+#include "ui/animation_memory.h"
 #include <math.h>
 #include <string.h>
 #include <stdlib.h>
 
 // All visible pin silhouettes fit here, including the bounded sliding pins.
 // Save only this patch and the ball's background, rather than a second frame.
-enum { DECK_X=240,DECK_Y=124,DECK_W=160,DECK_H=44,BALL_BYTES=2304 };
+enum { DECK_X=240,DECK_Y=124,DECK_W=ANIMATION_DECK_W,DECK_H=ANIMATION_DECK_H,BALL_BYTES=ANIMATION_BALL_BYTES };
 typedef struct { int x,y,w,h; } Rect;
-static unsigned char deck[DECK_W*DECK_H/2],under[2][BALL_BYTES];
+#define deck animation_memory.bowling.deck
+#define under animation_memory.bowling.under
 static BowlPinSprite previous_pins[10];
 static Rect previous_ball;
 static unsigned previous_last,previous_standing,under_index;
@@ -95,6 +97,7 @@ static void update_ball_rect(Rect r,Rect next,const BowlBallSprite *ball,unsigne
     }
 }
 void bowling_cache_deck(void){
+    animation_claim(ANIMATION_BOWLING);
     valid=false;
     for(int y=0;y<DECK_H;y++)for(int x=0;x<DECK_W;x++)pack(deck,y*DECK_W+x,pixel(DECK_X+x,DECK_Y+y));
 }
@@ -108,7 +111,7 @@ void bowling_cache_ball(const BowlBallSprite *ball,const BowlPinSprite pins[10],
 bool bowling_update_sprites(const AppState *d,const BowlBallSprite *ball,const BowlPinSprite pins[10],
                            unsigned last,unsigned standing,void (*overview)(unsigned)){
     Rect next=ball_rect(ball);
-    if(!valid||last<previous_last||next.w>64||next.w*next.h>2*BALL_BYTES)return false;
+    if(!animation_owned_by(ANIMATION_BOWLING)||!valid||last<previous_last||next.w>64||next.w*next.h>2*BALL_BYTES)return false;
     trail_changed_deck=false;
     for(unsigned i=previous_last+1;i<=last;i++){
         const BowlPoint *a=&d->path.points[i-1],*b=&d->path.points[i];

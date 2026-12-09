@@ -1,6 +1,7 @@
 #include "view.h"
 #include "ui/draw.h"
 #include "ui/game_hud.h"
+#include "ui/sprite.h"
 #include <math.h>
 #include <stdlib.h>
 
@@ -39,30 +40,48 @@ static void court_arc(float cx,float cz,float rx,float rz,float begin,float end)
 static void draw_basketball(int cx,int cy,int radius){
     const float pi=3.14159265f;
     int rx=(int)lroundf(radius*DISPLAY_X_CORRECTION);
-    ui_fill_circle(cx,cy,radius,DARK_ORANGE);
+    ui_sprite_circle(cx,cy,radius,DARK_ORANGE,true);
     // Clip every seam to an inset ellipse so it never crosses the outline.
     for(int dy=-radius+3;dy<=radius-3;dy++){
         float y=(float)dy/radius;
         int limit=(int)(rx*sqrtf(1-y*y))-2;
         int middle=(int)lroundf(rx*.18f*sinf(pi*y));
         int side=(int)lroundf(rx*.78f*sqrtf(1-.5f*y*y));
-        if(abs(middle)<=limit)drawPixel(cx+middle,cy+dy,BLACK);
-        if(side<=limit){drawPixel(cx-side,cy+dy,BLACK);drawPixel(cx+side,cy+dy,BLACK);}
+        if(abs(middle)<=limit)ui_sprite_pixel(cx+middle,cy+dy,BLACK);
+        if(side<=limit){ui_sprite_pixel(cx-side,cy+dy,BLACK);ui_sprite_pixel(cx+side,cy+dy,BLACK);}
     }
     for(int dx=-rx+3;dx<=rx-3;dx++){
         int dy=(int)lroundf(5*sinf(pi*dx/(2*rx)));
-        drawPixel(cx+dx,cy+dy,BLACK);
+        ui_sprite_pixel(cx+dx,cy+dy,BLACK);
     }
-    ui_circle(cx,cy,radius,BLACK);
+    ui_sprite_circle(cx,cy,radius,BLACK,false);
 }
 static int ball_x(float x,float y){return 320+(int)lroundf(x*(180+250*(1-y/6))/3);}
 static int ball_y(float y,float h){float z=1-y/6;return (int)lroundf(248+186*z-h*(22.6f+24*z));}
-static void draw_flying_basketball(TossPoint p){
-    float scale=(180+250*(1-p.y/6))/3;
+static bool aiming(const AppState *d){return d&&!d->basketball.over&&(!d->has_shot||toss_complete(d));}
+static bool basket_mask;
+static void basket_fill(int x,int y,int w,int h,char c){if(basket_mask)ui_sprite_rect(x,y,w,h,c,true);else fillRect(x,y,w,h,c);}
+static void basket_rect(int x,int y,int w,int h,char c){if(basket_mask)ui_sprite_rect(x,y,w,h,c,false);else drawRect(x,y,w,h,c);}
+static void basket_line(int x,int y,int x1,int y1,char c){if(basket_mask)ui_sprite_line(x,y,x1,y1,c);else drawLine(x,y,x1,y1,c);}
+static void basket_hline(int x,int y,int w,char c){if(basket_mask)ui_sprite_hline(x,y,w,c);else drawHLine(x,y,w,c);}
+static void basket_ellipse(int x,int y,int rx,int ry,char c){if(basket_mask)ui_sprite_ellipse(x,y,rx,ry,c);else ui_ellipse(x,y,rx,ry,c);}
+static void draw_basket(void);
+static void prepare_basketball(const AppState *d){
+    TossPoint ball={0,0,1.8f,0};
+    bool show=!d||!d->basketball.over||!toss_complete(d);
+    if(d&&d->has_shot&&!toss_complete(d))ball=toss_sample(&d->toss,toss_elapsed(d));
+    float scale=(180+250*(1-ball.y/6))/3;
     int r=(int)lroundf(.12f*scale/DISPLAY_X_CORRECTION);
-    int x=ball_x(p.x,p.y),y=ball_y(p.y,p.z),rx=(int)lroundf(r*DISPLAY_X_CORRECTION);
-    if(r<2||x-rx<24||x+rx>615||y-r<88||y+r>434)return;
+    int x=ball_x(ball.x,ball.y),y=ball_y(ball.y,ball.z),rx=(int)lroundf(r*DISPLAY_X_CORRECTION);
+    if(r<2||x-rx<24||x+rx>615||y-r<88||y+r>434)show=false;
+    ui_sprite_begin(ANIMATION_BASKETBALL,show?x-rx:0,show?y-r:0,show?2*rx+1:0,show?2*r+1:0);
+    if(!show)return;
     draw_basketball(x,y,r);
+    if(ball.y>6){
+        // Only the foreground's opaque pixels hide the ball, including net strands.
+        basket_mask=true;ui_sprite_occluding(true);draw_basket();
+        basket_mask=false;ui_sprite_occluding(false);
+    }
 }
 static void draw_basketball_scene(const AppState *d){
     const float pi=3.14159265f;
@@ -104,39 +123,40 @@ static void draw_basketball_scene(const AppState *d){
         drawPixel(court_x(-1,z),y,WHITE);drawPixel(court_x(1,z),y,WHITE);
     }
 
-    TossPoint ball={0,0,1.8f,0};
-    bool show_ball=!d||!d->basketball.over||!toss_complete(d);
-    if(d&&d->has_shot&&!toss_complete(d))ball=toss_sample(&d->toss,toss_elapsed(d));
-    // A ball beyond the hoop passes behind its rim and net.
-    if(show_ball&&ball.y>6)draw_flying_basketball(ball);
+    draw_basket();
+    if(aiming(d))draw_aim_marker(ball_x(d->basketball.aim_x*1.8f,6),179);
+}
+static void draw_basket(void){
     // Backboard and rim share the simulation's depth and height projection.
-    fillRect(317,158,6,91,DARK_BLUE);
-    drawLine(306,248,334,248,DARK_BLUE);
-    fillRect(268,151,104,31,WHITE);
-    drawRect(268,151,104,31,BLUE);drawRect(271,154,98,25,BLUE);
-    drawRect(304,161,32,17,RED);
-    fillRect(313,177,14,4,RED);
-    for(int i=-3;i<=3;i++)drawLine(320+i*8,185,320+i*4,211,WHITE);
+    basket_fill(317,158,6,91,DARK_BLUE);
+    basket_line(306,248,334,248,DARK_BLUE);
+    basket_fill(268,151,104,31,WHITE);
+    basket_rect(268,151,104,31,BLUE);basket_rect(271,154,98,25,BLUE);
+    basket_rect(304,161,32,17,RED);
+    basket_fill(313,177,14,4,RED);
+    for(int i=-3;i<=3;i++)basket_line(320+i*8,185,320+i*4,211,WHITE);
     for(int y=190;y<=208;y+=6){
-        int half=23-(y-185)/3;drawHLine(320-half,y,2*half+1,WHITE);
+        int half=23-(y-185)/3;basket_hline(320-half,y,2*half+1,WHITE);
     }
-    drawLine(292,182,306,211,WHITE);drawLine(348,182,334,211,WHITE);
-    ui_ellipse(320,211,14,2,WHITE);
-    ui_ellipse(320,179,24,5,RED);
-    ui_ellipse(320,180,24,5,RED);
-    ui_ellipse(320,181,22,4,ORANGE);
+    basket_line(292,182,306,211,WHITE);basket_line(348,182,334,211,WHITE);
+    basket_ellipse(320,211,14,2,WHITE);
+    basket_ellipse(320,179,24,5,RED);
+    basket_ellipse(320,180,24,5,RED);
+    basket_ellipse(320,181,22,4,ORANGE);
 
-    if(d&&!d->basketball.over&&(!d->has_shot||toss_complete(d)))
-        draw_aim_marker(ball_x(d->basketball.aim_x*1.8f,6),179);
-    if(show_ball&&ball.y<=6)draw_flying_basketball(ball);
 }
 void draw_basketball_game(const AppState *d,bool scene_only){
-    if(!scene_only)clearLowFrame(0,WHITE);
-    draw_basketball_scene(d);
-    if(!scene_only)draw_toss_hud(d,true);
+    static bool previous_aim;
+    static float previous_aim_x;
+    bool aim=aiming(d);
+    prepare_basketball(d);
+    if(scene_only&&aim==previous_aim&&(!aim||d->basketball.aim_x==previous_aim_x)&&ui_sprite_present(false))return;
+    clearLowFrame(0,WHITE);draw_basketball_scene(d);ui_sprite_present(true);
+    draw_toss_hud(d,true);previous_aim=aim;previous_aim_x=d->basketball.aim_x;
 }
+
 void draw_basketball_view(void){
-    ui_header("BASKETBALL");draw_basketball_scene(NULL);
+    ui_header("BASKETBALL");draw_basketball_scene(NULL);prepare_basketball(NULL);ui_sprite_present(true);
     ui_label(24,446-BOTTOM_SAFE_MARGIN,BLACK,"Basketball scene / play on the wireless ground station.");
     ui_label(24,460-BOTTOM_SAFE_MARGIN,BLUE,"Press joystick RED, Enter, BACK, or MENU to return.");
 }

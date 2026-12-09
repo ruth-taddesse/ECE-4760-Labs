@@ -100,6 +100,9 @@ class TossTests(unittest.TestCase):
     def test_animation_matches_full_redraw(self):
         self.assertEqual(lib.test_toss_animation_matches_full_frame(),0)
 
+    def test_incremental_animation_preserves_scenery_and_matches_full_frames(self):
+        self.assertEqual(lib.test_toss_incremental_frames(),0)
+
     def test_extreme_shots_render_within_display(self):
         self.assertEqual(lib.test_toss_render_sweep(),0)
 

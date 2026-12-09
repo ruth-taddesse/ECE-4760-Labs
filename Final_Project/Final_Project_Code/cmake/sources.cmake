@@ -15,6 +15,8 @@ set(SPORTS_APP_SOURCES
     src/games/bowling/collection.c)
 set(SPORTS_PREVIEW_SOURCES
     src/ui/draw.c
+    src/ui/animation_memory.c
+    src/ui/sprite.c
     src/ui/players.c
     src/ui/game_hud.c
     src/games/basketball/view.c

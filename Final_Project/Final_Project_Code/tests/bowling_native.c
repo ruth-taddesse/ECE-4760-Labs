@@ -32,6 +32,7 @@ static unsigned frame_clears;
 static unsigned pin_writes;
 static bool render_aim;
 static unsigned scene_draws;
+static unsigned toss_scene_draws;
 static uint64_t mock_time;
 static unsigned bounds_errors;
 static bool calibration_ok;
@@ -115,6 +116,7 @@ unsigned char *test_render(const BowlThrow *shot,const BowlTuning *tuning,unsign
 
 void fillRect(short x,short y,short w,short h,char c){
     if(x==16&&y==124&&w==609&&h==306)scene_draws++;
+    if(x==24&&y==88&&w==592&&h==347)toss_scene_draws++;
     for(int i=0;i<h;i++)drawHLine(x,y+i,w,c);
 }
 void drawCircle(short x,short y,short r,char c){
@@ -287,11 +289,48 @@ int test_toss_animation_matches_full_frame(void){
     for(int view=BASKETBALL_VIEW;view<=CUP_PONG_VIEW;view++){
         test_ui(view,PLAYING,0,.25f);memcpy(expected,pixels,sizeof(pixels));
         test_ui(view,PLAYING,0,0);mock_time=250000;
+        pin_writes=frame_clears=toss_scene_draws=0;
         if(view==BASKETBALL_VIEW)draw_basketball_game(&app,true);
         else draw_cup_pong_game(&app,true);
         if(memcmp(expected,pixels,sizeof(pixels))){free(expected);return view;}
+        if(pin_writes||frame_clears||toss_scene_draws){free(expected);return 10+view;}
     }
     free(expected);return 0;
+}
+static void draw_toss_frame(int view,bool incremental){
+    if(view==BASKETBALL_VIEW)draw_basketball_game(&app,incremental);
+    else draw_cup_pong_game(&app,incremental);
+}
+int test_toss_incremental_frames(void){
+    enum { STEPS=80,FRAMES=STEPS+2 };
+    uint64_t expected[FRAMES];
+    for(int view=BASKETBALL_VIEW;view<=CUP_PONG_VIEW;view++)for(int scene=0;scene<6;scene++){
+        memset(&app,0,sizeof(app));app.view=view;app.state=PLAYING;app.has_shot=true;
+        app.sensor_ok=app.is_calibrated=app.wireless_connected=true;
+        toss_game_reset(&app.basketball);toss_game_reset(&app.cup_pong);
+        TossGame *g=view==BASKETBALL_VIEW?&app.basketball:&app.cup_pong;
+        app.shot=(BowlThrow){.power=.5f};
+        if(scene==1){app.shot.hook=1;g->aim_x=1;}
+        if(scene==2)app.shot.power=0;
+        if(scene==3){app.shot.power=1;g->aim_y=1;}
+        if(scene==4){app.shot.power=.6f;g->aim_x=-.15f;g->aim_y=1;}
+        if(scene==5){app.shot.hook=-.7f;g->cups=(1u<<0)|(1u<<9);g->aim_y=.5f;}
+        game_finish_throw();app.animation_start=0;AppState captured=app;
+        for(int i=0;i<FRAMES;i++){
+            mock_time=(uint64_t)(captured.toss.duration*i/STEPS*1e6f);
+            draw_toss_frame(view,false);expected[i]=frame_hash();
+        }
+        app=captured;mock_time=0;draw_toss_frame(view,false);bounds_errors=0;
+        for(int i=1;i<FRAMES;i++){
+            mock_time=(uint64_t)(captured.toss.duration*i/STEPS*1e6f);
+            frame_clears=toss_scene_draws=0;
+            draw_toss_frame(view,true);
+            if(frame_hash()!=expected[i])return view*10000+scene*100+i;
+            if(i<STEPS&&(frame_clears||toss_scene_draws))return 100000+view*100+scene;
+        }
+        if(bounds_errors)return 200000+view*100+scene;
+    }
+    return 0;
 }
 int test_toss_render_sweep(void){
     for(int view=BASKETBALL_VIEW;view<=CUP_PONG_VIEW;view++)
