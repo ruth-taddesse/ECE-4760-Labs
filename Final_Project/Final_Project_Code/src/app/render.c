@@ -2,6 +2,7 @@
 #include "games/bowling/view.h"
 #include "games/basketball/view.h"
 #include "games/cup_pong/view.h"
+#include "games/session.h"
 #include "ui/menu.h"
 #include "ui/settings.h"
 #include "ui/draw.h"
@@ -9,6 +10,38 @@
 #include <string.h>
 
 static AppState screen;
+
+static const char *footer_hint(const AppState *d){
+    if(!d->wireless_connected)return "Waiting for controller / power on handheld Pico W";
+    if(game_view(d->view)){
+        if(!d->sensor_ok||d->state==SENSOR_ERROR)
+            return d->view==BOWLING_TUNING_VIEW?"Wi-Fi linked / Check controller IMU / hold SW: Settings":
+                "Wi-Fi linked / Check controller IMU / hold SW: menu";
+        if(d->state==CALIBRATING||d->state==COUNTDOWN||d->state==RECORDING)
+            return d->view==BOWLING_TUNING_VIEW?"Wi-Fi linked / Follow capture cues / hold SW: Settings":
+                "Wi-Fi linked / Follow capture cues / hold SW: menu";
+    }
+    switch(d->view){
+        case HOME_VIEW:return "Wi-Fi linked / Joystick: choose / SW: select";
+        case SETTINGS_VIEW:return "Wi-Fi linked / UP/DOWN: choose / SW: select / hold: menu";
+        case BASKETBALL_VIEW:case CUP_PONG_VIEW:
+            if(!d->is_calibrated)return "Wi-Fi linked / SW: calibrate / hold SW: menu";
+            if(game_over(d))return "Wi-Fi linked / SW: new game after playback / hold: menu";
+            return "Wi-Fi linked / Joystick: aim / SW: throw / hold: menu";
+        case QUIT_VIEW:return "Wi-Fi linked / SW: play again / USB: MENU";
+        case BOWLING_TUNING_VIEW:
+            if(d->collecting&&d->collection_saving)return "Wi-Fi linked / Saving sample / wait for PC confirmation";
+            if(d->collecting&&d->collection_review)return "Wi-Fi / UP/DOWN: choose / LEFT/RIGHT: edit / hold: Settings";
+            if(d->tuning_index==7&&!d->collecting)return "Wi-Fi / SW: start collection / hold: Settings";
+            if(!d->is_calibrated)return "Wi-Fi / SW: calibrate / hold: Settings";
+            return "Wi-Fi / SW: capture / hold: Settings / USB: SET";
+        case BOWLING_VIEW:
+            if(!d->is_calibrated)return "Wi-Fi linked / SW: calibrate / hold SW: menu";
+            if(d->game.over)return "Wi-Fi linked / SW: new game after playback / hold: menu";
+            return "Wi-Fi linked / SW: bowl when ready / hold SW: menu";
+    }
+    return "Wi-Fi linked";
+}
 
 void app_render_loop(void){
     uint64_t rendered_at=0;bool rendered=false,was_animating=false;
@@ -19,23 +52,28 @@ void app_render_loop(void){
         mutex_enter_blocking(&app_lock);
         bool changed=!rendered||memcmp(&screen,&app,sizeof(screen))!=0;
         memcpy(&screen,&app,sizeof(screen));mutex_exit(&app_lock);
-        bool animating=screen.has_shot&&screen.path.count&&
-            (frame_now-screen.animation_start)*1e-6f<screen.path.duration;
+        // Tuning is static; each playable game advances its own captured path.
+        bool animating=game_view(screen.view)&&screen.view!=BOWLING_TUNING_VIEW&&screen.has_shot&&
+            (frame_now<screen.animation_start||(frame_now-screen.animation_start)*1e-6f<game_duration(&screen));
         if(!changed&&!animating&&!was_animating)continue;
+        bool scene_only=!changed&&animating&&was_animating;
         was_animating=animating;rendered=true;rendered_at=frame_now;
+        if(scene_only){
+            if(screen.view==BASKETBALL_VIEW)draw_basketball_game(&screen,true);
+            else if(screen.view==CUP_PONG_VIEW)draw_cup_pong_game(&screen,true);
+            else draw_bowling_animation(&screen);
+            continue;
+        }
         switch(screen.view){
             case HOME_VIEW: draw_menu(&screen); break;
             case BOWLING_TUNING_VIEW: draw_bowling_tuning(&screen); break;
             case SETTINGS_VIEW: draw_settings(&screen); break;
             case BOWLING_VIEW: draw_bowling(&screen); break;
-            case BASKETBALL_VIEW: clearLowFrame(0,WHITE);draw_basketball_view(); break;
-            case CUP_PONG_VIEW: clearLowFrame(0,WHITE);draw_cup_pong_view(); break;
+            case BASKETBALL_VIEW: draw_basketball_game(&screen,false); break;
+            case CUP_PONG_VIEW: draw_cup_pong_game(&screen,false); break;
             case QUIT_VIEW: draw_quit(&screen); break;
         }
         fillRect(0,460,640,20,WHITE);
-        ui_label(14,462,screen.wireless_connected?BLUE:RED,screen.wireless_connected?
-            (screen.view==BOWLING_TUNING_VIEW?"Wi-Fi / SW: capture / hold: Settings / USB: SET":
-            "Wi-Fi linked / SW: select or bowl / hold SW: menu"):
-            "Waiting for controller / power on handheld Pico W");
+        ui_label(14,462,screen.wireless_connected?BLUE:RED,footer_hint(&screen));
     }
 }

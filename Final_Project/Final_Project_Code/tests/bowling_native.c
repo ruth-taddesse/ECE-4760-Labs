@@ -12,6 +12,9 @@
 #include "games/bowling/view.h"
 #include "games/bowling/session.h"
 #include "games/bowling/collection.h"
+#include "games/session.h"
+#include "games/basketball/view.h"
+#include "games/cup_pong/view.h"
 #include "drivers/imu/imu.h"
 #include "pico/stdlib.h"
 #include "pico/stdio_usb.h"
@@ -22,6 +25,10 @@
 static unsigned char pixels[640*480];
 static jmp_buf draw_done;
 static int frames;
+static int frame_limit=1;
+static bool render_timing_test,render_change;
+static unsigned frame_clears;
+static unsigned scene_draws;
 static uint64_t mock_time;
 static unsigned bounds_errors;
 static bool calibration_ok;
@@ -56,12 +63,19 @@ bool imu_init(void){return false;} bool imu_read(ImuReading*r){(void)r;return fa
 bool imu_calibrate(ImuBias*b){memset(b,0,sizeof(*b));return calibration_ok;}
 const char *imu_calibration_report(void){return "test";}
 void initVGA(void){}
-int draw_start_signal(void){if(frames++)longjmp(draw_done,1);return 1;}
+int draw_start_signal(void){
+    if(frames++>=frame_limit)longjmp(draw_done,1);
+    if(render_timing_test){
+        mock_time+=33334;
+        if(render_change&&frames==3)app.tuning_index++;
+    }
+    return 1;
+}
 void drawPixel(short x,short y,char color){if(x>=0&&x<640&&y>=0&&y<480)pixels[y*640+x]=(unsigned char)color;else bounds_errors++;}
 void drawHLine(int x,int y,int w,char c){for(int i=0;i<w;i++)drawPixel(x+i,y,c);}
 void drawVLine(short x,short y,short h,char c){for(int i=0;i<h;i++)drawPixel(x,y+i,c);}
 void drawRect(short x,short y,short w,short h,char c){drawHLine(x,y,w,c);drawHLine(x,y+h-1,w,c);drawVLine(x,y,h,c);drawVLine(x+w-1,y,h,c);}
-void clearLowFrame(short top,short c){for(int y=top;y<480;y++)drawHLine(0,y,640,c);}
+void clearLowFrame(short top,short c){frame_clears++;for(int y=top;y<480;y++)drawHLine(0,y,640,c);}
 void fillCircle(short x,short y,short r,char c){for(int dy=-r;dy<=r;dy++)for(int dx=-r;dx<=r;dx++)if(dx*dx+dy*dy<=r*r)drawPixel(x+dx,y+dy,c);}
 void drawLine(short x0,short y0,short x1,short y1,char c){
     int dx=abs(x1-x0),sx=x0<x1?1:-1,dy=-abs(y1-y0),sy=y0<y1?1:-1,err=dx+dy;
@@ -82,7 +96,10 @@ unsigned char *test_render(const BowlThrow *shot,const BowlTuning *tuning,unsign
     return pixels;
 }
 
-void fillRect(short x,short y,short w,short h,char c){for(int i=0;i<h;i++)drawHLine(x,y+i,w,c);}
+void fillRect(short x,short y,short w,short h,char c){
+    if(x==16&&y==124&&w==609&&h==306)scene_draws++;
+    for(int i=0;i<h;i++)drawHLine(x,y+i,w,c);
+}
 void drawCircle(short x,short y,short r,char c){
     // Same midpoint algorithm used by the VGA library.
     int f=1-r,dx=1,dy=-2*r,a=0,b=r;
@@ -103,21 +120,121 @@ int drawTextArial24(short x,short y,char *s,char c,char bg){
 }
 unsigned char *test_ui(int view,int state,unsigned selection,float seconds){
     memset(&app,0,sizeof(app));bowl_game_reset(&app.game);app.view=view;app.state=state;app.menu_index=selection;
-    if(view==BASKETBALL_VIEW&&selection==2)app.view=CUP_PONG_VIEW;app.sensor_ok=true;app.is_calibrated=state!=NEED_CAL&&state!=CALIBRATING;app.wireless_connected=true;app.tuning=bowl_defaults();app.countdown=3;app.phase=selection;
-    if(view==BOWLING_TUNING_VIEW&&selection>=3){app.collecting=true;app.collection_requested=3;}
+    app.sensor_ok=state!=SENSOR_ERROR;app.is_calibrated=state!=NEED_CAL&&state!=CALIBRATING;app.wireless_connected=selection!=20;app.tuning=bowl_defaults();app.countdown=3;app.phase=selection;
+    if(toss_view(app.view)){toss_game_reset(&app.basketball);toss_game_reset(&app.cup_pong);}
+    if(view==BOWLING_TUNING_VIEW&&selection>=3&&selection<20){app.collecting=true;app.collection_requested=3;}
     if(state==PLAYING){
         app.has_shot=true;app.shot.power=.5f;app.shot.hook=.35f;
-        shot_seed=42;bowling_finish_throw();app.animation_start=0;app.samples=300;
+        if(toss_view(app.view)){
+            app.shot.hook=0;
+            TossGame *g=app.view==BASKETBALL_VIEW?&app.basketball:&app.cup_pong;
+            if(selection==9)g->aim_x=1;
+            if(selection==10){
+                if(app.view==BASKETBALL_VIEW)g->attempts=9;
+                else {g->cups=1u<<9;g->score=9;}
+            }
+            if(selection==11){g->attempts=app.view==BASKETBALL_VIEW?9:19;app.shot.power=0;}
+        }
+        shot_seed=42;game_finish_throw();app.animation_start=0;app.samples=300;
     }
-    if(app.collecting&&app.has_shot){collection_result();app.collection_raw=300;app.collection_saving=selection==5;app.collection_row=selection==6?4:selection==7?COLLECTION_SAVE:0;}
+    if(app.collecting&&app.has_shot){collection_result();app.collection_raw=300;app.collection_saving=selection==5;app.collection_row=selection==6?4:selection==7?COLLECTION_SAVE:selection==8?COLLECTION_SKIP:0;}
     mock_time=(uint64_t)(seconds*1000000);bounds_errors=0;frames=0;
     if(!setjmp(draw_done))app_render_loop();return pixels;
 }
 unsigned test_bounds_errors(void){return bounds_errors;}
+unsigned test_render_redraws(int view,bool change){
+    memset(&app,0,sizeof(app));bowl_game_reset(&app.game);
+    app.view=view;app.state=PLAYING;app.tuning=bowl_defaults();
+    app.has_shot=true;app.path.count=1;app.path.duration=1;
+    app.path.pin=-1;app.path.standing=BOWL_FULL_RACK;
+    mock_time=0;frames=0;frame_clears=0;scene_draws=0;frame_limit=60;
+    render_timing_test=true;render_change=change;
+    if(!setjmp(draw_done))app_render_loop();
+    render_timing_test=false;render_change=false;frame_limit=1;
+    return frame_clears;
+}
+unsigned test_render_scene_draws(void){return scene_draws;}
+int test_animation_matches_full_frame(void){
+    BowlThrow shot={.power=.5f,.hook=.35f};BowlTuning tuning=bowl_defaults();
+    unsigned char *expected=malloc(sizeof(pixels));if(!expected)return 1;
+    test_render(&shot,&tuning,42,.7f);memcpy(expected,pixels,sizeof(pixels));
+    test_render(&shot,&tuning,42,0);
+    mock_time=700000;draw_bowling_animation(&app);
+    int result=memcmp(expected,pixels,sizeof(pixels))!=0;
+    free(expected);return result;
+}
+int test_toss_animation_matches_full_frame(void){
+    unsigned char *expected=malloc(sizeof(pixels));if(!expected)return 1;
+    for(int view=BASKETBALL_VIEW;view<=CUP_PONG_VIEW;view++){
+        test_ui(view,PLAYING,0,.25f);memcpy(expected,pixels,sizeof(pixels));
+        test_ui(view,PLAYING,0,0);mock_time=250000;
+        if(view==BASKETBALL_VIEW)draw_basketball_game(&app,true);
+        else draw_cup_pong_game(&app,true);
+        if(memcmp(expected,pixels,sizeof(pixels))){free(expected);return view;}
+    }
+    free(expected);return 0;
+}
+int test_toss_render_sweep(void){
+    for(int view=BASKETBALL_VIEW;view<=CUP_PONG_VIEW;view++)
+    for(int power=0;power<=1;power++)for(int hook=-1;hook<=1;hook+=2)
+    for(int aim=-1;aim<=1;aim++)for(int depth=0;depth<=1;depth++){
+        memset(&app,0,sizeof(app));app.view=view;app.has_shot=true;app.state=PLAYING;
+        app.sensor_ok=app.is_calibrated=app.wireless_connected=true;
+        toss_game_reset(&app.basketball);toss_game_reset(&app.cup_pong);
+        TossGame *g=view==BASKETBALL_VIEW?&app.basketball:&app.cup_pong;
+        g->aim_x=aim;g->aim_y=depth;
+        app.shot=(BowlThrow){.power=power,.hook=hook};game_finish_throw();
+        app.animation_start=0;bounds_errors=0;
+        for(unsigned frame=0;frame<12;frame++){
+            mock_time=(uint64_t)(app.toss.duration*frame/10*1e6f);
+            if(view==BASKETBALL_VIEW)draw_basketball_game(&app,false);
+            else draw_cup_pong_game(&app,false);
+            if(bounds_errors)return view;
+        }
+    }
+    return 0;
+}
+int test_toss_flow(void){
+    memset(&app,0,sizeof(app));app.tuning=bowl_defaults();bowl_game_reset(&app.game);
+    BowlGame bowling=app.game;healthy=calibrated=calibration_ok=true;
+    mock_time=1000000;mock_adc=mock_y=2048;mock_sw=true;button_raw=button_stable=false;
+    app_command("2");if(app.view!=BASKETBALL_VIEW||!app.basketball.initialized)return 1;
+    app_command("CAL");if(app.view!=BASKETBALL_VIEW||app.state!=READY)return 2;
+    app_command("");if(app.state!=COUNTDOWN)return 3;
+    app.has_shot=true;app.shot=(BowlThrow){.power=.5f};game_finish_throw();
+    if(app.basketball.score!=2||app.basketball.attempts!=1||!app_playback_active())return 4;
+    app_command("THROW");if(app.state!=PLAYING)return 5;
+    app_input_init(mock_time);mock_adc=0;update_joystick(mock_time+20000);
+    if(app.basketball.aim_x!=0)return 6; // no aim edits during flight
+    mock_time=app.animation_start+(uint64_t)(app.toss.duration*1e6f)+1000;
+    update_joystick(mock_time);if(app.basketball.aim_x<=0)return 7;
+    app_command("MENU");app_command("3");
+    if(app.view!=CUP_PONG_VIEW||app.has_shot||app.cup_pong.cups!=1023)return 8;
+    app_command("CAL");if(app.view!=CUP_PONG_VIEW)return 9;
+    app_command("THROW");if(app.state!=COUNTDOWN)return 10;
+    app.has_shot=true;app.shot=(BowlThrow){.power=.5f};game_finish_throw();
+    if(app.cup_pong.score!=1||app.cup_pong.cups==1023||app.toss.cup!=9)return 11;
+    unsigned cups=app.cup_pong.cups;
+    mock_time=app.animation_start+(uint64_t)(app.toss.duration*1e6f)+1000;
+    app_command("SETTINGS");app_command("BACK");
+    if(app.view!=CUP_PONG_VIEW||app.cup_pong.cups!=cups)return 12;
+    app_command("MENU");app_command("2");
+    if(app.basketball.score!=2||app.has_shot)return 13;
+    app_command("NEWGAME");if(app.view!=BASKETBALL_VIEW||app.basketball.attempts)return 14;
+    for(unsigned i=0;i<10;i++){
+        app.basketball.aim_x=0;app.has_shot=true;game_finish_throw();
+    }
+    if(!app.basketball.over||app.basketball.score!=20)return 15;
+    app_command("");if(!app.basketball.over)return 16; // wait for final animation
+    mock_time=app.animation_start+(uint64_t)(app.toss.duration*1e6f)+1000;
+    app_command("");if(app.basketball.over||app.basketball.attempts)return 17;
+    if(memcmp(&bowling,&app.game,sizeof(bowling)))return 18;
+    return 0;
+}
 int test_navigation(void){
     memset(&app,0,sizeof(app));app.tuning=bowl_defaults();healthy=true;calibrated=false;
     app_command("2");if(app.view!=BASKETBALL_VIEW)return 1;
-    app_command("");app_command("w");if(app.menu_index!=0)return 2;
+    app_command("MENU");app_command("w");if(app.menu_index!=0)return 2;
     app_command("");if(app.view!=BOWLING_VIEW||app.state!=NEED_CAL)return 3;
     calibration_ok=false;app_command("CAL");if(app.state!=NEED_CAL||app.is_calibrated)return 4;
     calibration_ok=true;app_command("cal");if(app.state!=READY||!app.is_calibrated)return 5;

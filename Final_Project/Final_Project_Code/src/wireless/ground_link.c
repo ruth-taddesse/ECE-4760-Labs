@@ -2,6 +2,7 @@
 #include "app/input_source.h"
 #include "games/bowling/session.h"
 #include "games/bowling/collection.h"
+#include "games/session.h"
 #include "ui/draw.h"
 #include "pico/stdlib.h"
 #include "radio.h"
@@ -47,9 +48,16 @@ void source_poll(void){
                 remote_acked=true;
                 collection_receive(&p);
                 if(p.state==PLAYING){
-                    if(remote_applied!=p.request){app.shot=p.shot;app.has_shot=true;shot_seed=p.sequence;uint64_t physics_started=time_us_64();
-                        collection_result();bowling_finish_throw();physics_last_us=time_us_64()-physics_started;remote_applied=p.request;
-                        printf("%s,%s,power=%.3f,hook=%.3f,peak=%.3f,first_pin=%d,pins_down=%u,frame=%u,roll=%u,score=%u,game_over=%u\n",app.view==BOWLING_TUNING_VIEW?"TUNING_RESULT":"RESULT",bowl_labels[app.shot.label],app.shot.power,app.shot.hook,app.shot.peak,app.path.pin+1,app.path.knocked,app.before_roll.frame+1,app.before_roll.ball+1,app.game.total,app.game.over);}
+                    if(remote_applied!=p.request&&remote_operation==OP_THROW&&game_view(app.view)){
+                        app.shot=p.shot;app.has_shot=true;shot_seed=p.sequence;uint64_t physics_started=time_us_64();
+                        collection_result();game_finish_throw();physics_last_us=time_us_64()-physics_started;remote_applied=p.request;
+                        if(toss_view(app.view)){
+                            const TossGame *g=app.view==BASKETBALL_VIEW?&app.basketball:&app.cup_pong;
+                            printf("RESULT,game=%s,power=%.3f,hook=%.3f,made=%u,score=%u,attempts=%u,game_over=%u\n",
+                                app.view==BASKETBALL_VIEW?"basketball":"cup_pong",app.shot.power,app.shot.hook,
+                                app.toss.made,g->score,g->attempts,g->over);
+                        }else printf("%s,%s,power=%.3f,hook=%.3f,peak=%.3f,first_pin=%d,pins_down=%u,frame=%u,roll=%u,score=%u,game_over=%u\n",app.view==BOWLING_TUNING_VIEW?"TUNING_RESULT":"RESULT",bowl_labels[app.shot.label],app.shot.power,app.shot.hook,app.shot.peak,app.path.pin+1,app.path.knocked,app.before_roll.frame+1,app.before_roll.ball+1,app.game.total,app.game.over);
+                    }
                 }else app.state=p.state;
                 app.countdown=p.countdown;app.phase=p.phase;app.samples=p.samples;
                 app.errors=p.errors;app.missed=p.missed;app.rail=p.rail;

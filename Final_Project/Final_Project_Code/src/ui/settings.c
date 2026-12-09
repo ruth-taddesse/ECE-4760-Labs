@@ -2,6 +2,7 @@
 #include "app/app.h"
 #include "ui/draw.h"
 #include "games/bowling/session.h"
+#include "games/bowling/view.h"
 #include "games/bowling/collection.h"
 #include <stdio.h>
 #include <string.h>
@@ -32,12 +33,12 @@ void draw_settings(const AppState *d){
     ui_label(26,352,BLACK,"SET name value and RESET also work via USB.");
     ui_label(26,378,BLUE,"Tuning carries over to normal bowling.");
 }
-// Expand lateral display scale 3x to make small aim/hook differences legible.
+// Expand lateral display scale 4x to make small aim/hook differences legible.
 // Every point still uses the actual shared physics coordinates.
 #define MAP_SCALE 16.0f
 #define MAP_BOTTOM 418
-#define MAP_CENTER 120
-static int tx(float x){return MAP_CENTER+(int)lroundf(x*MAP_SCALE*3*DISPLAY_X_CORRECTION);}
+#define MAP_CENTER 124
+static int tx(float x){return MAP_CENTER+(int)lroundf(x*MAP_SCALE*4*DISPLAY_X_CORRECTION);}
 static int ty(float y){return MAP_BOTTOM-(int)lroundf(y*MAP_SCALE);}
 void draw_bowling_tuning(const AppState *d){
     clearLowFrame(0,WHITE);ui_title(20,12,BLUE,"BOWLING TUNING");
@@ -50,14 +51,17 @@ void draw_bowling_tuning(const AppState *d){
     if(d->state==BAD_CAPTURE)status="Capture rejected / SW: retry";
     if(d->collecting&&d->collection_review)status=d->collection_saving?"SAVING TO PC / please wait":"Review label and trajectory, then SAVE";
     if(d->collecting){unsigned n=0;for(int i=0;i<5;i++)n+=d->collection_counts[i];if(n==20)status="COLLECTION COMPLETE";}
-    ui_label(20,66,d->state==RECORDING&&d->phase==1?MED_GREEN:BLUE,status);
+    if(d->state==SENSOR_ERROR||!d->sensor_ok)status="IMU ERROR / check wiring and reboot controller";
+    if(!d->wireless_connected)status="CONTROLLER OFFLINE / power on handheld Pico W";
+    bool error=!d->wireless_connected||!d->sensor_ok||d->state==SENSOR_ERROR||d->state==BAD_CAPTURE;
+    ui_label(20,66,error?RED:d->state==RECORDING&&d->phase==1?MED_GREEN:BLUE,status);
     int left=tx(-BOWL_HALF_WIDTH),right=tx(BOWL_HALF_WIDTH),top=ty(BOWL_LENGTH);
     fillRect(left-6,top,right-left+13,MAP_BOTTOM-top+1,DARK_BLUE);
     fillRect(left,top,right-left+1,MAP_BOTTOM-top+1,ORANGE);
     drawHLine(left,MAP_BOTTOM,right-left+1,BLUE);
     for(int m=0;m<=18;m+=3){snprintf(line,sizeof(line),"%2d",m);ui_label(52,ty(m)-3,BLUE,line);drawHLine(left,ty(m),right-left+1,DARK_ORANGE);}
     ui_label(22,100,BLUE,"Lane: 18 x 1.96");
-    ui_label(22,114,BLACK,"Width shown 3x");
+    ui_label(22,114,BLACK,"Width shown 4x");
     ui_label(85,430,BLUE,"RELEASE");
     if(d->has_shot){
         for(unsigned i=1;i<d->path.count;i++){
@@ -77,12 +81,13 @@ void draw_bowling_tuning(const AppState *d){
     float v[7];values(&d->tuning,v);
     for(int i=0;i<7;i++){
         int y=118+i*25;
-        if(d->tuning_index==(unsigned)i)fillRect(207,y-4,406,20,LIGHT_BLUE);
+        bool selected=d->tuning_index==(unsigned)i;
+        if(selected){fillRect(207,y-4,406,20,LIGHT_BLUE);drawRect(207,y-4,406,20,BLUE);}
         snprintf(line,sizeof(line),"%c %-12s  %+.2f    %.2f",d->tuning_index==(unsigned)i?'>':' ',keys[i],v[i],steps[i]);
-        ui_label(215,y,BLACK,line);
+        drawTextGLCD(215,y,line,BLACK,selected?LIGHT_BLUE:WHITE);
     }
     if(d->tuning_index==7)fillRect(207,279,406,17,LIGHT_BLUE);
-    ui_label(215,284,BLUE,"COLLECT SAMPLES (20) / SW to start");
+    drawTextGLCD(215,284,"COLLECT SAMPLES (20) / SW to start",BLUE,d->tuning_index==7?LIGHT_BLUE:WHITE);
     ui_label(215,301,BLUE,"UP/DOWN: select / LEFT/RIGHT: edit");
     ui_label(215,318,BLUE,"SW: capture / hold SW: Settings");
     if(d->tuning_index<7){snprintf(line,sizeof(line),"Range: %+.2f to %+.2f",lows[d->tuning_index],highs[d->tuning_index]);ui_label(215,335,BLACK,line);}
@@ -91,7 +96,10 @@ void draw_bowling_tuning(const AppState *d){
         snprintf(line,sizeof(line),"Speed %.2f / hook accel %+.2f",d->path.speed,d->path.hook_accel);ui_label(215,373,BLACK,line);
         float travel=d->path.pin_frames?d->path.pins[0].t:d->path.duration;
         snprintf(line,sizeof(line),"Travel %.2fs / first pin %d / down %u",travel,d->path.pin+1,d->path.knocked);ui_label(215,390,BLACK,line);
-        ui_label(215,407,BLUE,d->path.gutter?"GUTTER":d->path.stopped?"BALL STOPPED":"Full trajectory shown above");
+        if(d->path.knocked&&d->path.knocked<10){
+            snprintf(line,sizeof(line),"%u PINS DOWN / full trajectory shown",d->path.knocked);
+            ui_label(215,407,BLUE,line);
+        }else ui_label(215,407,BLUE,bowling_path_result(&d->path));
     }else ui_label(215,373,BLUE,"Capture a throw to compare settings.");
     if(d->collecting){
         fillRect(207,88,425,340,WHITE);
@@ -103,20 +111,26 @@ void draw_bowling_tuning(const AppState *d){
         else if(d->collection_review){
             const char *names[]={"Label","Desired power","Desired hook","Start position","Aim angle (deg)","Speed gain","Hook gain","Friction","Hook start (distance)","Randomness","SAVE","RETRY","SKIP"};
             float params[7];values(&d->tuning,params);
-            unsigned first=(d->collection_row/6)*6;
-            for(unsigned i=first;i<COLLECTION_ROWS&&i<first+6;i++){
-                int y=166+(i-first)*25;if(d->collection_row==i)fillRect(207,y-4,406,20,LIGHT_BLUE);
+            // Keep SAVE, RETRY, and SKIP together on the last page.
+            unsigned first=(d->collection_row/5)*5;
+            snprintf(line,sizeof(line),"Page %u/3 / %s",first/5+1,first==10?"CHOOSE AN ACTION":"THROW SETTINGS");
+            ui_label(215,157,BLUE,line);
+            for(unsigned i=first;i<COLLECTION_ROWS&&i<first+5;i++){
+                int y=180+(i-first)*25;
+                bool selected=d->collection_row==i;
+                if(selected){fillRect(207,y-4,406,20,LIGHT_BLUE);drawRect(207,y-4,406,20,BLUE);}
                 if(i==0)snprintf(line,sizeof(line),"Label: %s",bowl_labels[d->collection_label]);
                 else if(i<3)snprintf(line,sizeof(line),"%s: %+.2f",names[i],i==1?d->target_power:d->target_hook);
                 else if(i<COLLECTION_SAVE)snprintf(line,sizeof(line),"%s: %+.2f",names[i],params[i-3]);
                 else snprintf(line,sizeof(line),"%s / press SW",names[i]);
-                ui_label(215,y,BLACK,line);
+                drawTextGLCD(215,y,line,BLACK,selected?LIGHT_BLUE:WHITE);
             }
             snprintf(line,sizeof(line),"Prediction: %s",bowl_labels[d->collection_prediction.label]);ui_label(215,323,BLUE,line);
             snprintf(line,sizeof(line),"Raw samples received: %u",d->collection_raw);ui_label(215,344,BLACK,line);
             ui_label(215,367,BLUE,d->collection_saving?"SAVING / waiting for PC confirmation":"UP/DOWN choose / LEFT/RIGHT edit");
             if(d->collection_counts[d->collection_label]>=4)ui_label(215,389,RED,"Label full: relabel or retry");
-            else {snprintf(line,sizeof(line),"Page %u/3 / all settings saved per throw",first/6+1);ui_label(215,389,BLACK,line);}
+            else ui_label(215,389,BLACK,"UP/DOWN continues to the next page");
+            ui_label(215,407,BLUE,"Page 3: SAVE / RETRY / SKIP");
         }else{
             ui_label(215,175,BLUE,"Perform the requested throw.");
             ui_label(215,200,BLACK,"SW: calibrate/capture. Follow cues above.");
@@ -124,7 +138,8 @@ void draw_bowling_tuning(const AppState *d){
             ui_label(215,270,BLUE,"Keep the PC logger running over USB.");
         }
     }
-    snprintf(line,sizeof(line),"Samples %u / I2C %u / gaps %u / rail %u",d->samples,d->errors,d->missed,d->rail);ui_label(215,432,BLACK,line);
+    drawHLine(207,426,406,LIGHT_BLUE);
+    snprintf(line,sizeof(line),"Samples %u / I2C %u / gaps %u / rail %u",d->samples,d->errors,d->missed,d->rail);ui_label(215,432,DARK_BLUE,line);
 }
 bool settings_handle_command(const char *line){
     if(strncmp(line,"SET ",4)&&strcmp(line,"RESET")&&strcmp(line,"REPLAY"))return false;

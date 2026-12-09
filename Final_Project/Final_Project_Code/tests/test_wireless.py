@@ -13,6 +13,8 @@ class Packet(C.Structure):
 lib.wire_valid.argtypes=[C.POINTER(Packet),C.c_uint,C.c_uint];lib.wire_valid.restype=C.c_bool
 lib.wire_newer.argtypes=[C.c_uint32,C.c_uint32];lib.wire_newer.restype=C.c_bool
 class WirelessTests(unittest.TestCase):
+    def test_basketball_and_cup_pong_results_are_routed_once(self):
+        self.assertEqual(lib.test_remote_toss(),0)
     def test_collection_transfer_review_and_save(self):
         self.assertEqual(lib.test_collection_transfer(),0)
     def test_wireless_tuning_and_exit(self):

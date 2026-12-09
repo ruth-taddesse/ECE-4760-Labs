@@ -3,6 +3,7 @@
 #include "app/input_source.h"
 #include "ui/settings.h"
 #include "games/bowling/collection.h"
+#include "games/session.h"
 #include "pico/stdlib.h"
 #include <math.h>
 
@@ -31,8 +32,8 @@ void app_update_input(uint64_t now) {
     if(select){
         if(app.view==BOWLING_TUNING_VIEW&&app.collecting){collection_select();return;}
         if(app.view==BOWLING_TUNING_VIEW&&app.tuning_index==7){app_command("COLLECT");return;}
-        if(app.view==BOWLING_VIEW||app.view==BOWLING_TUNING_VIEW){
-            if(app.view==BOWLING_VIEW&&app.game.over&&!app_playback_active())app_command("NEWGAME");
+        if(game_view(app.view)){
+            if(game_over(&app)&&!app_playback_active())app_command("NEWGAME");
             else if(app.state==NEED_CAL)app_command("CAL");
             else if(app.state==READY||app.state==BAD_CAPTURE||app.state==PLAYING)app_command("THROW");
             return;
@@ -78,6 +79,17 @@ void app_update_input(uint64_t now) {
         return;
     }
     menu_direction=0;
+    if(toss_view(app.view)){
+        if(game_over(&app)||app_playback_active())return;
+        if(app.state!=READY&&app.state!=BAD_CAPTURE&&app.state!=PLAYING)return;
+        float x=JOY_DIRECTION*joystick_axis(0),y=JOY_Y_DIRECTION*joystick_axis(1);
+        if(fabsf(x)<=JOY_DEADZONE&&fabsf(y)<=JOY_DEADZONE)return;
+        mutex_enter_blocking(&app_lock);
+        TossGame *g=app.view==BASKETBALL_VIEW?&app.basketball:&app.cup_pong;
+        if(fabsf(x)>JOY_DEADZONE)g->aim_x=fmaxf(-1,fminf(1,g->aim_x+x/2048*dt*.8f));
+        if(app.view==CUP_PONG_VIEW&&fabsf(y)>JOY_DEADZONE)g->aim_y=fmaxf(0,fminf(1,g->aim_y-y/2048*dt*.7f));
+        mutex_exit(&app_lock);return;
+    }
     if(app.view!=BOWLING_VIEW||app.game.over)return;
     bool finished=app.state==PLAYING && app.path.count &&
         (now-app.animation_start)*1e-6f>=app.path.duration;

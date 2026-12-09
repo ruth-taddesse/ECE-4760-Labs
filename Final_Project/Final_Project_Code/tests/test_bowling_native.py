@@ -70,6 +70,32 @@ def simulate(shot,tuning=None,seed=42):
     return result
 
 class BowlingTests(unittest.TestCase):
+    def test_tuning_result_redraws_only_on_changes(self):
+        lib.test_render_redraws.argtypes=[C.c_int,C.c_bool]
+        lib.test_render_redraws.restype=C.c_uint
+        # Two seconds of frame signals: a static result needs one draw, an
+        # edited result needs another, and normal bowling redraws its header
+        # only at the start/end while animating the scene at every frame.
+        self.assertEqual(lib.test_render_redraws(6,False),1)
+        self.assertEqual(lib.test_render_redraws(6,True),2)
+        self.assertEqual(lib.test_render_redraws(1,False),2)
+        self.assertEqual(lib.test_render_scene_draws(),30)
+
+    def test_bowling_animation_matches_full_redraw(self):
+        self.assertEqual(lib.test_animation_matches_full_frame(),0)
+
+    def test_result_prioritizes_pins_over_late_gutter(self):
+        lib.bowling_path_result.argtypes=[C.POINTER(PathResult)]
+        lib.bowling_path_result.restype=C.c_char_p
+        p=PathResult(pin=0,gutter=True,knocked=10)
+        self.assertIn(b'STRIKE',lib.bowling_path_result(C.byref(p)))
+        p.knocked=3
+        self.assertIn(b'PINS DOWN',lib.bowling_path_result(C.byref(p)))
+        p.knocked=0
+        self.assertNotIn(b'GUTTER',lib.bowling_path_result(C.byref(p)))
+        p.pin=-1
+        self.assertIn(b'GUTTER',lib.bowling_path_result(C.byref(p)))
+
     def test_rotated_controller_matches_training(self):
         self.assertEqual(lib.test_controller_orientation(),0)
     def test_live_tuning_without_scoring(self):

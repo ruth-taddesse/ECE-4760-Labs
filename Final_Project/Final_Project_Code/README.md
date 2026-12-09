@@ -1,14 +1,16 @@
 # Pico Sports
 
 Two Pico W boards: a VGA ground station and a handheld MPU6050/joystick controller.
-Bowling has a ten-frame game with pin collisions and scoring. Basketball and cup
-pong currently have preview screens.
+Bowling has a ten-frame game with pin collisions and scoring. Basketball is a
+ten-shot challenge; cup pong has ten cups to clear in twenty throws. All three
+use the handheld's calibration, motion capture, and joystick controls.
 
 ## Layout
 
 - `src/app/`: ground-station entry point, shared state, input, commands, render loop.
 - `src/ui/`: menu, settings, and common drawing functions.
 - `src/games/`: separate bowling, basketball, and cup pong modules.
+  Shared challenge trajectories/scoring are in `toss.c`; `session.c` routes captures.
 - `src/controller/`: handheld firmware entry point.
 - `src/wireless/`: radio, packet format, ground link, and Wi-Fi configuration.
 - `src/drivers/`: MPU6050 and VGA drivers. Keep the original driver/font credits.

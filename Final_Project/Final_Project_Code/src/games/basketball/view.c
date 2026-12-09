@@ -1,5 +1,6 @@
 #include "view.h"
 #include "ui/draw.h"
+#include "ui/game_hud.h"
 #include <math.h>
 #include <stdlib.h>
 
@@ -54,10 +55,18 @@ static void draw_basketball(int cx,int cy,int radius){
     }
     ui_circle(cx,cy,radius,BLACK);
 }
-void draw_basketball_view(void){
+static int ball_x(float x,float y){return 320+(int)lroundf(x*(180+250*(1-y/6))/3);}
+static int ball_y(float y,float h){float z=1-y/6;return (int)lroundf(248+186*z-h*(22.6f+24*z));}
+static void draw_flying_basketball(TossPoint p){
+    float scale=(180+250*(1-p.y/6))/3;
+    int r=(int)lroundf(.12f*scale/DISPLAY_X_CORRECTION);
+    int x=ball_x(p.x,p.y),y=ball_y(p.y,p.z),rx=(int)lroundf(r*DISPLAY_X_CORRECTION);
+    if(r<2||x-rx<24||x+rx>615||y-r<88||y+r>434)return;
+    draw_basketball(x,y,r);
+}
+static void draw_basketball_scene(const AppState *d){
     const float pi=3.14159265f;
-    ui_header("BASKETBALL");
-    fillRect(24,58,592,376,LIGHT_BLUE);
+    fillRect(24,88,592,347,LIGHT_BLUE);
 
     // Hardwood planks recede toward the far baseline.
     for(int y=248;y<=434;y++){
@@ -95,25 +104,40 @@ void draw_basketball_view(void){
         drawPixel(court_x(-1,z),y,WHITE);drawPixel(court_x(1,z),y,WHITE);
     }
 
-    // A smaller, elevated basket at the far end of the court.
+    TossPoint ball={0,0,1.8f,0};
+    bool show_ball=!d||!d->basketball.over||!toss_complete(d);
+    if(d&&d->has_shot&&!toss_complete(d))ball=toss_sample(&d->toss,toss_elapsed(d));
+    // A ball beyond the hoop passes behind its rim and net.
+    if(show_ball&&ball.y>6)draw_flying_basketball(ball);
+    // Backboard and rim share the simulation's depth and height projection.
     fillRect(317,158,6,91,DARK_BLUE);
     drawLine(306,248,334,248,DARK_BLUE);
-    fillRect(262,112,116,62,WHITE);
-    drawRect(262,112,116,62,BLUE);drawRect(266,116,108,54,BLUE);
-    drawRect(300,140,40,29,RED);
-    fillRect(313,169,14,4,RED);
+    fillRect(268,151,104,31,WHITE);
+    drawRect(268,151,104,31,BLUE);drawRect(271,154,98,25,BLUE);
+    drawRect(304,161,32,17,RED);
+    fillRect(313,177,14,4,RED);
     for(int i=-3;i<=3;i++)drawLine(320+i*8,185,320+i*4,211,WHITE);
     for(int y=190;y<=208;y+=6){
         int half=23-(y-185)/3;drawHLine(320-half,y,2*half+1,WHITE);
     }
     drawLine(292,182,306,211,WHITE);drawLine(348,182,334,211,WHITE);
     ui_ellipse(320,211,14,2,WHITE);
-    ui_ellipse(320,179,28,5,RED);
-    ui_ellipse(320,180,28,5,RED);
-    ui_ellipse(320,181,26,4,ORANGE);
+    ui_ellipse(320,179,24,5,RED);
+    ui_ellipse(320,180,24,5,RED);
+    ui_ellipse(320,181,22,4,ORANGE);
 
-    draw_basketball(320,385,31);
-    ui_label(24,446-BOTTOM_SAFE_MARGIN,BLACK,"Motion capture and shot feedback coming next.");
+    if(d&&!d->basketball.over&&(!d->has_shot||toss_complete(d)))
+        draw_aim_marker(ball_x(d->basketball.aim_x*1.8f,6),179);
+    if(show_ball&&ball.y<=6)draw_flying_basketball(ball);
+}
+void draw_basketball_game(const AppState *d,bool scene_only){
+    if(!scene_only)clearLowFrame(0,WHITE);
+    draw_basketball_scene(d);
+    if(!scene_only)draw_toss_hud(d,true);
+}
+void draw_basketball_view(void){
+    ui_header("BASKETBALL");draw_basketball_scene(NULL);
+    ui_label(24,446-BOTTOM_SAFE_MARGIN,BLACK,"Basketball scene / play on the wireless ground station.");
     ui_label(24,460-BOTTOM_SAFE_MARGIN,BLUE,"Press joystick SW, Enter, BACK, or MENU to return.");
 }
 

@@ -1,6 +1,7 @@
 #include "menu.h"
 #include "app/app.h"
 #include "ui/draw.h"
+#include "games/session.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -20,7 +21,7 @@ void draw_menu(const AppState *d){
     const char *names[]={"1  BOWLING","2  BASKETBALL","3  CUP PONG"};
     for(int i=0;i<3;i++){
         int x=24+i*204;
-        ui_button(x,126,184,142,names[i],i==0?"":"Coming soon",d->menu_index==(unsigned)i);
+        ui_button(x,126,184,142,names[i],i==0?"10 frames":i==1?"10-shot challenge":"10 cups / 20 throws",d->menu_index==(unsigned)i);
         if(i==0){
             ui_fill_circle(x+76,186,16,BLUE);
             for(int j=0;j<3;j++){
@@ -43,7 +44,7 @@ void draw_menu(const AppState *d){
     ui_label(26,434,d->sensor_ok?BLUE:RED,
           !d->wireless_connected?"Controller offline / IMU status unknown":
           d->sensor_ok?
-          d->is_calibrated?"Controller calibrated / ready":"Select Bowling, then CAL to calibrate":"IMU unavailable / check wiring and reboot");
+          d->is_calibrated?"Controller calibrated / ready":"Select a game, then SW or CAL to calibrate":"IMU unavailable / check wiring and reboot");
     menu_footer();
 }
 void draw_quit(const AppState *d){
@@ -65,18 +66,16 @@ bool menu_handle_command(const char *line){
             mutex_enter_blocking(&app_lock);
             app.menu_index=(unsigned)choice;
             if(choice==0){
-                if(!app.game.initialized)bowl_game_reset(&app.game);
-                app.view=BOWLING_VIEW;
-                app.state=!healthy?SENSOR_ERROR:calibrated?(app.has_shot?PLAYING:READY):NEED_CAL;
+                game_enter(BOWLING_VIEW);
             }else if(choice<3){
-                app.view=choice==1?BASKETBALL_VIEW:CUP_PONG_VIEW;
+                game_enter(choice==1?BASKETBALL_VIEW:CUP_PONG_VIEW);
             }else if(choice==3){
                 app.return_view=HOME_VIEW;app.view=SETTINGS_VIEW;
             }
             else app.view=QUIT_VIEW;
             mutex_exit(&app_lock);puts("OK,selected");return true;
         }
-    }else if(!line[0]&&((app.view==BASKETBALL_VIEW||app.view==CUP_PONG_VIEW)||app.view==QUIT_VIEW)){
+    }else if(!line[0]&&app.view==QUIT_VIEW){
         mutex_enter_blocking(&app_lock);app.view=HOME_VIEW;mutex_exit(&app_lock);puts("OK,menu");return true;
     }
     return false;

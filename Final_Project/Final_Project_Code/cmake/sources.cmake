@@ -1,8 +1,10 @@
 set(SPORTS_MODEL_SOURCES
+    src/games/toss.c
     src/games/bowling/classifier.c
     src/games/bowling/physics.c
     src/games/bowling/scoring.c)
 set(SPORTS_APP_SOURCES
+    src/games/session.c
     src/app/state.c
     src/app/commands.c
     src/app/input.c
@@ -13,6 +15,7 @@ set(SPORTS_APP_SOURCES
     src/games/bowling/collection.c)
 set(SPORTS_PREVIEW_SOURCES
     src/ui/draw.c
+    src/ui/game_hud.c
     src/games/basketball/view.c
     src/games/cup_pong/view.c)
 set(SPORTS_VIEW_SOURCES ${SPORTS_PREVIEW_SOURCES} src/games/bowling/view.c)

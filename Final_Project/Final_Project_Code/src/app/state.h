@@ -3,12 +3,13 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "games/bowling/bowling.h"
+#include "games/toss.h"
 #include "common/control.h"
 
 typedef enum {
     HOME_VIEW, BOWLING_VIEW, SETTINGS_VIEW, BASKETBALL_VIEW, CUP_PONG_VIEW, QUIT_VIEW, BOWLING_TUNING_VIEW
 } AppView;
-typedef struct {
+typedef struct AppState {
     int state;
     AppView view,return_view;
     unsigned menu_index, settings_index, tuning_index;
@@ -23,7 +24,10 @@ typedef struct {
     unsigned roll_rack;
     BowlTuning tuning;
     BowlThrow shot;
-    BowlPath path;
+    TossGame basketball,cup_pong;
+    // Only the selected game's last throw is displayed. Share trajectory RAM
+    // to preserve the single-framebuffer ground station's memory budget.
+    union { BowlPath path; TossPath toss; };
     uint64_t animation_start;
 } AppState;
 

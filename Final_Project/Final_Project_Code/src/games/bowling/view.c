@@ -31,35 +31,46 @@ static void draw_scorecard(const BowlGame *g){
         ui_label(x+23,79,active?BLUE:BLACK,text);
     }
 }
-void draw_bowling(const AppState *d){
+const char *bowling_path_result(const BowlPath *p){
+    if(p->knocked==10)return "STRIKE! / 10 PINS DOWN";
+    if(p->knocked)return "PINS DOWN / full trajectory shown";
+    if(p->pin<0&&p->gutter)return "GUTTER / missed the rack";
+    return p->stopped?"BALL STOPPED":"MISSED PINS";
+}
+static void draw_bowling_frame(const AppState *d,bool scene_only){
     char text[100];
     float elapsed=(float)(time_us_64()-d->animation_start)/1000000.0f;
     bool complete=d->has_shot&&elapsed>=d->path.duration;
     const BowlGame *shown=d->has_shot&&!complete?&d->before_roll:&d->game;
-    clearLowFrame(0,WHITE);
-    ui_title(24,10,BLUE,"BOWLING");
-    ui_label(418,14,BLUE,"MENU / SETTINGS / QUIT");
-    ui_label(418,28,BLACK,"NEWGAME / SCORE via USB");
-    snprintf(text,sizeof(text),"Frame %u / Roll %u",shown->frame+1,shown->ball+1);
-    ui_label(200,14,BLUE,shown->over?"GAME COMPLETE":text);
-    snprintf(text,sizeof(text),"Score %u",shown->total);ui_label(200,28,BLUE,text);
-    draw_scorecard(shown);
-    const char *status="";char color=BLUE;
-    switch(d->state){
-        case NEED_CAL:status="Controller flat, +Z up. Click SW or type CAL.";break;
-        case READY:status="READY: SW/Enter to bowl. Hold SW for menu.";break;
-        case CALIBRATING:status="KEEP STILL / +Z UP";break;
-        case COUNTDOWN:snprintf(text,sizeof(text),"GET READY  %u",d->countdown);status=text;break;
-        case RECORDING:status=d->phase==1?"THROW NOW":"HOLD STILL";color=d->phase==1?MED_GREEN:BLUE;break;
-        case PLAYING:break;
-        case BAD_CAPTURE:status="PLEASE TRY AGAIN";color=RED;break;
-        case SENSOR_ERROR:status="CHECK IMU WIRING";color=RED;break;
+    if(!scene_only){
+        clearLowFrame(0,WHITE);
+        ui_title(24,10,BLUE,"BOWLING");
+        ui_label(418,14,BLUE,"MENU / SETTINGS / QUIT");
+        ui_label(418,28,BLACK,"NEWGAME / SCORE via USB");
+        snprintf(text,sizeof(text),"Frame %u / Roll %u",shown->frame+1,shown->ball+1);
+        ui_label(200,14,BLUE,shown->over?"GAME COMPLETE":text);
+        snprintf(text,sizeof(text),"Score %u",shown->total);ui_label(200,28,BLUE,text);
+        draw_scorecard(shown);
+        const char *status="";char color=BLUE;
+        switch(d->state){
+            case NEED_CAL:status="Controller flat, +Z up. Click SW or type CAL.";break;
+            case READY:status="READY: SW/Enter to bowl. Hold SW for menu.";break;
+            case CALIBRATING:status="KEEP STILL / +Z UP";break;
+            case COUNTDOWN:snprintf(text,sizeof(text),"GET READY  %u",d->countdown);status=text;break;
+            case RECORDING:status=d->phase==1?"THROW NOW":"HOLD STILL";color=d->phase==1?MED_GREEN:BLUE;break;
+            case PLAYING:break;
+            case BAD_CAPTURE:status="PLEASE TRY AGAIN";color=RED;break;
+            case SENSOR_ERROR:status="CHECK IMU WIRING";color=RED;break;
+        }
+        if(shown->over)status="GAME OVER: SW/Enter or NEWGAME to play again.";
+        else if(d->state==PLAYING)status=complete?"Roll complete. SW/Enter for the next roll.":"BALL IN PLAY / wait for pins to settle";
+        ui_label(26,38,color,status);
+        drawHLine(24,104,592,LIGHT_BLUE);
+        ui_label(232,112,BLUE,"APPROACH / FULL LANE");
     }
-    if(shown->over)status="GAME OVER: SW/Enter or NEWGAME to play again.";
-    else if(d->state==PLAYING)status=complete?"Roll complete. SW/Enter for the next roll.":"BALL IN PLAY / wait for pins to settle";
-    ui_label(26,38,color,status);
-    drawHLine(24,104,592,LIGHT_BLUE);
-    ui_label(232,112,BLUE,"APPROACH / FULL LANE");
+    // Match the sky blue surroundings of the basketball and cup pong scenes.
+    // Animation leaves the header, scorecard, and footer intact.
+    fillRect(16,124,609,306,LIGHT_BLUE);
     // A dark back wall keeps the separated white pin silhouettes visible.
     fillRect(250,124,140,60,DARK_BLUE);
     // Visible approach behind the foul line gives a fixed, pulled-back view.
@@ -138,6 +149,7 @@ void draw_bowling(const AppState *d){
     int bx=sx(x,y),by=sy(y)-r;
     ui_fill_circle(bx,by,r,BLUE);
     ui_fill_circle(bx-(int)lroundf(r*DISPLAY_X_CORRECTION/3),by-r/3,r/5,CYAN);
+    if(scene_only)return;
     if(complete){
         fillRect(190,106,330,17,WHITE);
         if(d->path.knocked){
@@ -146,7 +158,7 @@ void draw_bowling(const AppState *d){
             bool strike=mark=='X',spare=mark=='/';
             snprintf(text,sizeof(text),"%s%u PINS DOWN",strike?"STRIKE! ":spare?"SPARE! ":"",d->path.knocked);
         }
-        else snprintf(text,sizeof(text),"%s",d->path.gutter?"GUTTER":d->path.stopped?"BALL STOPPED":"MISSED PINS");
+        else snprintf(text,sizeof(text),"%s",bowling_path_result(&d->path));
         ui_label(232,112,BLUE,text);
     }
     if(d->has_shot){
@@ -159,3 +171,5 @@ void draw_bowling(const AppState *d){
     else snprintf(text,sizeof(text),"%sframe %u / roll %u / %u pins standing",d->has_shot&&!complete?"Playing: ":"Next: ",shown->frame+1,shown->ball+1,(unsigned)__builtin_popcount(shown->standing));
     ui_label(14,460-BOTTOM_SAFE_MARGIN,BLUE,text);
 }
+void draw_bowling(const AppState *d){draw_bowling_frame(d,false);}
+void draw_bowling_animation(const AppState *d){draw_bowling_frame(d,true);}

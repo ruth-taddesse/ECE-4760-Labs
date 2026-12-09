@@ -14,6 +14,33 @@ void radio_debug_print(void){}
 bool radio_take(WirePacket *p){if(!queued_ready)return false;*p=queued;queued_ready=false;return true;}
 void radio_send(const WirePacket *p){sent=*p;sends++;}
 static void deliver(WirePacket *p,uint64_t now){queued=*p;queued_ready=true;mock_time=now;source_poll();}
+int test_remote_toss(void){
+    for(int view=BASKETBALL_VIEW;view<=CUP_PONG_VIEW;view++){
+        memset(&app,0,sizeof(app));bowl_game_reset(&app.game);app.tuning=bowl_defaults();
+        remote_connected=false;remote_session=0;remote_request=1;remote_send_at=0;remote_press=false;
+        WirePacket p={0};p.magic=WIRE_MAGIC;p.version=WIRE_VERSION;p.kind=WIRE_STATUS;
+        p.session=77;p.sequence=1;p.state=READY;p.healthy=p.calibrated=1;p.joy_x=p.joy_y=2048;
+        deliver(&p,100000);p.target=123;p.request=remote_request;p.sequence++;deliver(&p,120000);
+        app_command(view==BASKETBALL_VIEW?"2":"3");app_command("THROW");
+        if(app.view!=view||remote_operation!=OP_THROW||app.state!=COUNTDOWN)return 1;
+        p.request=remote_request;p.state=PLAYING;p.shot.power=.5f;p.shot.label=1;
+        p.sequence++;deliver(&p,200000);
+        const TossGame *g=view==BASKETBALL_VIEW?&app.basketball:&app.cup_pong;
+        if(g->attempts!=1||g->score!=(view==BASKETBALL_VIEW?2u:1u)||app.game.ball||app.game.frame)return 2;
+        TossGame saved=*g;uint64_t started=app.animation_start;
+        p.sequence++;deliver(&p,240000);
+        if(memcmp(g,&saved,sizeof(saved))||started!=app.animation_start)return 3;
+        app_command("THROW");if(app.state!=PLAYING)return 4;
+        app_command("MENU");app_command(view==BASKETBALL_VIEW?"3":"2");
+        p.sequence++;deliver(&p,260000);
+        const TossGame *other=view==BASKETBALL_VIEW?&app.cup_pong:&app.basketball;
+        if(other->attempts||app.has_shot||memcmp(g,&saved,sizeof(saved)))return 5;
+        app_command("THROW");app_command("MENU");
+        p.request=remote_request;p.sequence++;deliver(&p,280000);
+        if(app.has_shot||app.view!=HOME_VIEW)return 6; // cancelled request cannot score
+    }
+    return 0;
+}
 int test_remote(void){
     memset(&app,0,sizeof(app));app.tuning=bowl_defaults();app.view=HOME_VIEW;
     remote_connected=false;remote_session=0;remote_request=1;remote_send_at=0;remote_press=false;

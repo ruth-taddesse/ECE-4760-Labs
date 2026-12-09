@@ -7,8 +7,9 @@ terminal. Close Serial Monitor before opening the Python terminal.
 ## Navigation
 
 Move left/right across menu tiles and up/down between rows. Release a short SW
-press to select; hold SW for one second to return to the menu. Basketball and
-cup pong are preview screens; SW/Enter returns to the menu.
+press to select; hold SW for one second to return to the menu. In a game, short
+SW calibrates if needed, then captures a throw. Enter/`THROW` also captures;
+use `CAL` first if the controller is not calibrated.
 
 USB commands: `MENU`, `BACK`, `SETTINGS`, `QUIT`, or `1` through `5` at the menu.
 `W`/`S` changes selection; Enter selects. `INFO`, `HELP`, and `DIAG` report status.
@@ -41,6 +42,48 @@ handheld reboots.
 `STOP`, `MENU`, `BACK`, `SETTINGS`, and `QUIT` can cancel an active capture.
 Duplicate wireless results never score twice. `RESULT` includes the completed
 frame/roll, first contacted pin, pins down, resolved score, and game-over flag.
+
+## Basketball
+
+Select Basketball for a single-player ten-shot challenge from a fixed shooting
+spot. Every made basket earns two points, for a maximum of twenty. Move the
+joystick left/right to aim the crosshair across the hoop, then press SW to capture
+your shooting gesture. Follow the same countdown and still/motion cues as bowling.
+
+Medium throw strength (power about 0.5) reaches the hoop when aimed at its center.
+Weaker and stronger gestures change the arc; sideways motion adds lateral error.
+The ball can rebound from the rim, backboard, and court. A basket counts only
+when the ball descends through the hoop opening with room for its radius.
+
+Wait for playback to finish before shooting or adjusting aim. The score updates
+on screen when the animation ends. After ten valid captures, SW/Enter starts a
+new challenge; another press captures the first shot. `NEWGAME` resets basketball
+without leaving the screen; `SCORE` prints its points and attempts.
+
+## Cup Pong
+
+Select Cup Pong to clear ten cups in at most twenty valid throws. Left/right aims
+across the table; up/down moves the target farther/nearer. The starting marker
+targets the single nearest cup. Medium strength reaches the marker; actual
+strength changes range and sideways motion changes lateral placement.
+
+The ball follows an arc, can bounce on the tabletop, and can rebound from cup
+rims and sides. A cup counts only when the descending ball fits inside its
+opening. Bounced shots can count. A successful cup disappears after playback;
+already removed cups cannot score again. Each cup is worth one cleared cup.
+
+Clear the rack to win, or use all twenty throws to end the challenge. After
+playback, SW/Enter starts a new rack; `NEWGAME` also resets it. `SCORE` prints
+cleared cups, attempts, remaining cups, and whether the challenge is over.
+
+Both challenges preserve progress when opening the menu/settings, recalibrating,
+or reconnecting. Invalid captures consume no attempt. Re-entering a game clears
+its last animation while preserving its score. A ground reboot clears progress.
+The existing controller power/hook estimates drive deterministic arcade models
+in `src/games/toss.c`; these are initial gameplay mappings, not calibrated
+basketball or cup-pong measurements. No controller packet changes are required.
+Bowling `SET`, `RESET`, and `REPLAY` commands are unavailable on these two screens.
+The optional wired demo retains its basketball/cup-pong scene previews.
 
 ## Tuning
 
@@ -83,7 +126,7 @@ Open Settings from the menu, select Bowling, then press SW. Alternatively send
 controller firmware; flash only the updated `build_wireless/SPORTS_GROUND.uf2`.
 
 The top-down plot uses the current 18 x 1.96 lane and the same full-rack physics
-as normal bowling. Its lateral display scale is enlarged 3x for readability;
+as normal bowling. Its lateral display scale is enlarged 4x for readability;
 physics coordinates and gutter limits are unchanged. Blue is the complete ball
 path, white marks pins, red marks the first hit pin and the path endpoint.
 
