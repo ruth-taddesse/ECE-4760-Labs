@@ -41,6 +41,8 @@ Defaults are in `src/wireless/wifi_config.h`: SSID `PicoSports`, password
 `picosports4760`, ground IP `192.168.4.1`, handheld IP `192.168.4.2`, UDP port 4760.
 The ground station hosts the AP. There is no DHCP server or Internet connection;
 the computer does not need to join the network.
+Firmware disables Wi-Fi power saving after enabling the AP/station interface,
+because the SDK restores its default PM setting during interface startup.
 
 Change SSID/password for each pair sharing a room, then rebuild and flash both
 boards. One handheld is supported per ground station.
@@ -67,6 +69,7 @@ Open USB serial at 115200. The banners identify the actual loaded role.
   If 0x68 fails, it also probes 0x69 and records SDA/SCL levels. These are startup
   snapshots. Correct the wiring with power disconnected, then reboot to reprobe.
 - Ground `DIAG` prints radio counters and the last accepted remote inputs.
+  `pm_error=0` means disabling Wi-Fi power saving succeeded at startup.
   `max_poll_gap_us` is the longest gap between Wi-Fi service calls since the
   previous diagnostic; `physics_us` is the duration of the last throw simulation.
   Physics services Wi-Fi and sends command heartbeats every four simulation steps.

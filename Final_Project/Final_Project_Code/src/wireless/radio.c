@@ -17,6 +17,7 @@ static uint32_t tx_ok,tx_failed,rx_ok,rx_rejected,rx_stale;
 static uint64_t last_rx,last_poll,max_poll_gap_us;
 static int last_link_status=100;
 static int last_join_error;
+static int last_pm_error;
 static void receive(void *arg,struct udp_pcb *u,struct pbuf *p,const ip_addr_t *addr,u16_t port){
     (void)arg;(void)u;
     WirePacket packet;
@@ -39,9 +40,12 @@ static void receive(void *arg,struct udp_pcb *u,struct pbuf *p,const ip_addr_t *
 bool radio_init(bool ground){
     is_ground=ground;boot_session=get_rand_32();if(!boot_session)boot_session=1;
     if(cyw43_arch_init())return false;
-    cyw43_wifi_pm(&cyw43_state,CYW43_NO_POWERSAVE_MODE);
     if(ground)cyw43_arch_enable_ap_mode(SPORTS_WIFI_SSID,SPORTS_WIFI_PASSWORD,CYW43_AUTH_WPA2_AES_PSK);
     else cyw43_arch_enable_sta_mode();
+    // Bringing up the first interface installs CYW43_DEFAULT_PM. Override it
+    // afterward so the low-latency link really stays out of power-save mode.
+    last_pm_error=cyw43_wifi_pm(&cyw43_state,CYW43_NONE_PM);
+    if(last_pm_error)printf("# Wi-Fi power-save disable failed / result=%d\n",last_pm_error);
     ip4_addr_t ip,mask,gw;
     ip4addr_aton(ground?SPORTS_GROUND_IP:SPORTS_CONTROLLER_IP,&ip);
     ip4addr_aton("255.255.255.0",&mask);ip4addr_aton(SPORTS_GROUND_IP,&gw);
@@ -85,11 +89,11 @@ void radio_send(const WirePacket *packet){
 }
 void radio_debug_print(void){
     struct netif *n=&cyw43_state.netif[is_ground?CYW43_ITF_AP:CYW43_ITF_STA];
-    printf("# RADIO role=%s ip=%s netif_up=%u link_up=%u sta_wifi=%d join_error=%d "
+    printf("# RADIO role=%s ip=%s netif_up=%u link_up=%u sta_wifi=%d join_error=%d pm_error=%d "
            "tx_ok=%lu tx_failed=%lu rx_ok=%lu rejected=%lu stale=%lu rx_age_ms=%lld max_poll_gap_us=%llu\n",
            is_ground?"GROUND":"CONTROLLER",ip4addr_ntoa(netif_ip4_addr(n)),
            !!netif_is_up(n),!!netif_is_link_up(n),
-           is_ground?-99:cyw43_wifi_link_status(&cyw43_state,CYW43_ITF_STA),last_join_error,
+           is_ground?-99:cyw43_wifi_link_status(&cyw43_state,CYW43_ITF_STA),last_join_error,last_pm_error,
            (unsigned long)tx_ok,(unsigned long)tx_failed,(unsigned long)rx_ok,
            (unsigned long)rx_rejected,(unsigned long)rx_stale,
            rx_ok?(long long)((time_us_64()-last_rx)/1000):-1LL,(unsigned long long)max_poll_gap_us);
