@@ -44,6 +44,10 @@ static void hw_set_bits(volatile uint32_t *reg,uint32_t bits){*reg|=bits;}
 const uint8_t audio_theme[512]={0};
 const uint8_t audio_pins[512]={0};
 const uint8_t audio_strike[512]={0};
+const uint8_t audio_basketball_rim[512]={0};
+const uint8_t audio_basketball_swish[512]={0};
+const uint8_t audio_cup_pong_success[512]={0};
+const uint8_t audio_yeet[512]={0};
 '''
         main = r'''
 int main(void){
@@ -56,6 +60,10 @@ int main(void){
         assert((last_word&0xf000)==0x3000);
     }
     assert(writes==32&&position==32);
+    for(unsigned clip=AUDIO_BASKETBALL_RIM;clip<=AUDIO_YEET;clip++){
+        audio_play(clip);assert(data==clips[clip].data&&samples==clips[clip].samples&&position==0);
+        registers.timerawl=registers.alarm[2];handler();assert(position==1);
+    }
     assert(audio_command("MUTE")&&muted);assert(audio_command("UNMUTE")&&!muted);
     assert(audio_command("VOLUME 30")&&volume==30);
     assert(audio_command("VOLUME 101")&&volume==30);

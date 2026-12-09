@@ -8,4 +8,12 @@ extern const uint8_t audio_pins[];
 #define AUDIO_PINS_SAMPLES 33379u
 extern const uint8_t audio_strike[];
 #define AUDIO_STRIKE_SAMPLES 66322u
+extern const uint8_t audio_basketball_rim[];
+#define AUDIO_BASKETBALL_RIM_SAMPLES 22753u
+extern const uint8_t audio_basketball_swish[];
+#define AUDIO_BASKETBALL_SWISH_SAMPLES 17250u
+extern const uint8_t audio_cup_pong_success[];
+#define AUDIO_CUP_PONG_SUCCESS_SAMPLES 8375u
+extern const uint8_t audio_yeet[];
+#define AUDIO_YEET_SAMPLES 50359u
 #endif

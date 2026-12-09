@@ -131,9 +131,11 @@ a claimed timer alarm at 12.5 kHz and SPI0 at 10 MHz, no PIO or DMA channels.
 The timer IRQ runs on core 0 at low priority; core 1 remains the VGA renderer.
 No GP2 timing/debug output is used. Controller wiring/firmware is unaffected.
 
-Playback data is mono IMA ADPCM in flash (~950 kB total); only a few decoder
+Playback data is mono IMA ADPCM in flash (~1 MB total); only a few decoder
 variables live in RAM. Full theme is 144.02 seconds, pin sound 2.67 seconds,
-strike effect 5.31 seconds. Converted source filenames/hashes are in
+strike effect 5.31 seconds. Basketball rim/swish, cup-pong success, and "yeet"
+use the same DAC, sample rate, volume/mute controls, and flash playback path.
+Converted source filenames/hashes are in
 `assets/audio/manifest.json`. Compressed assets are included in the ground UF2;
 MP3 playback or an SD card is not required. The 2 MB flash limit is checked by
 the linker; UF2 files are larger than the programmed binary because of framing.

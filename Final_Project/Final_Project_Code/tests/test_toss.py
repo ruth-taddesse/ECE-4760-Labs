@@ -14,7 +14,8 @@ class Point(C.Structure):
 class PathResult(C.Structure):
     _fields_=[('points',Point*240),('count',C.c_uint),('cups_before',C.c_uint),
               ('duration',C.c_float),('cup',C.c_int),('made',C.c_bool),
-              ('rim',C.c_bool),('backboard',C.c_bool),('bounced',C.c_bool),('side',C.c_bool)]
+              ('rim',C.c_bool),('backboard',C.c_bool),('bounced',C.c_bool),('side',C.c_bool),
+              ('rim_at',C.c_float),('score_at',C.c_float),('out_at',C.c_float)]
 class Game(C.Structure):
     _fields_=[('attempts',C.c_uint),('score',C.c_uint),('cups',C.c_uint),
               ('aim_x',C.c_float),('aim_y',C.c_float),('initialized',C.c_bool),('over',C.c_bool)]
@@ -35,6 +36,21 @@ class TossTests(unittest.TestCase):
         self.assertFalse(simulate(True,power=0).made)
         self.assertFalse(simulate(True,x=1).made)
         self.assertTrue(simulate(True,power=.6).backboard)
+
+    def test_basketball_yeet_requires_high_overshoot_without_return(self):
+        for power in (.9,.95,1):
+            p=simulate(True,power=power)
+            self.assertFalse(p.made)
+            self.assertGreater(p.out_at,0)
+            crossed=next(q for q in p.points[:p.count] if q.t>=p.out_at)
+            self.assertGreater(crossed.y,6.25)
+            self.assertGreater(crossed.z-.12,4.3)
+        # Low/wide misses and rim/backboard rebounds used to fire yeet at y=6.
+        for kwargs in ({'power':0},{'power':.3},{'x':1},
+                       {'power':.4},{'power':.45},{'power':.75},
+                       {'power':.8},{'power':.85},{'power':.6}):
+            with self.subTest(**kwargs):
+                self.assertEqual(simulate(True,**kwargs).out_at,-1)
 
     def test_every_cup_can_be_targeted_and_removed(self):
         g=Game();lib.toss_game_reset(C.byref(g))
@@ -83,6 +99,21 @@ class TossTests(unittest.TestCase):
                     self.assertTrue(all(math.isfinite(getattr(q,n)) for n in ('x','y','z','t')))
                     if i:self.assertGreater(q.t,p.points[i-1].t)
                 self.assertAlmostEqual(p.duration,p.points[p.count-1].t)
+                for name in ('rim_at','score_at','out_at'):
+                    event=getattr(p,name)
+                    self.assertTrue(event==-1 or 0<=event<=p.duration)
+                self.assertEqual(p.rim,p.rim_at>=0)
+                self.assertEqual(p.made,p.score_at>=0)
+                if basketball:
+                    expected=-1
+                    for q in p.points[:p.count]:
+                        if q.y<=6.25:expected=-1
+                        elif expected<0 and q.z-.12>4.3:expected=q.t
+                    self.assertAlmostEqual(p.out_at,-1 if p.made else expected)
+                else:
+                    outside=[q for q in p.points[:p.count] if abs(q.x)>.78 or q.y<0 or q.y>3]
+                    self.assertEqual(bool(outside),p.out_at>=0)
+                    if outside:self.assertAlmostEqual(p.out_at,outside[0].t)
                 if p.cup>=0:self.assertTrue(args[-1]&(1<<p.cup))
                 rim|=p.rim;bounce|=p.bounced
         self.assertTrue(rim);self.assertTrue(bounce)

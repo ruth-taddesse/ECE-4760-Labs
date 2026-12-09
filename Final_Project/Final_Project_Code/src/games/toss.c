@@ -18,6 +18,7 @@ float toss_cup_target_y(float aim_y){
 void toss_simulate(bool basketball,const BowlThrow *shot,float aim_x,float aim_y,
                    unsigned cups,TossPath *p){
     memset(p,0,sizeof(*p));p->cup=-1;p->cups_before=cups&BOWL_FULL_RACK;
+    p->rim_at=p->score_at=p->out_at=-1;
     const float dt=1.0f/60,gravity=9.81f,r=basketball?.12f:.035f;
     float power=clamp(shot->power,0,1),hook=clamp(shot->hook,-1,1);
     float x=0,y=0,z=basketball?1.8f:.55f;
@@ -37,11 +38,11 @@ void toss_simulate(bool basketball,const BowlThrow *shot,float aim_x,float aim_y
         float t=step*dt;
         if(basketball&&!p->made){
             // A swept backboard plane prevents fast shots tunneling through it.
-            float board=6.25f-r;
+            float board=BASKETBALL_BACKBOARD_Y-r;
             if(old_y<board&&y>=board){
                 float u=(board-old_y)/(y-old_y);
                 float bx=old_x+(x-old_x)*u,bz=old_z+(z-old_z)*u;
-                if(fabsf(bx)<.9f+r&&bz>2.9f-r&&bz<4.3f+r){
+                if(fabsf(bx)<.9f+r&&bz>2.9f-r&&bz<BASKETBALL_BACKBOARD_TOP+r){
                     y=board;vy=-fabsf(vy)*.55f;p->backboard=true;
                 }
             }
@@ -54,12 +55,13 @@ void toss_simulate(bool basketball,const BowlThrow *shot,float aim_x,float aim_y
                 float nz=dz/fmaxf(dist,.001f),dot=vx*nx+vy*ny+vz*nz;
                 if(dot<0){vx-=1.55f*dot*nx;vy-=1.55f*dot*ny;vz-=1.55f*dot*nz;}
                 float push=r+.04f-dist;x+=nx*push;y+=ny*push;z+=nz*push;
+                if(!p->rim)p->rim_at=t;
                 p->rim=true;
             }
             if(old_z>3.05f&&z<=3.05f&&vz<0){
                 float u=(old_z-3.05f)/(old_z-z);
                 float hx=old_x+(x-old_x)*u,hy=old_y+(y-old_y)*u;
-                if(hypotf(hx,hy-6)<.4f-r){p->made=true;vx*=.2f;vy*=.2f;}
+                if(hypotf(hx,hy-6)<.4f-r){p->made=true;p->score_at=t;vx*=.2f;vy*=.2f;}
             }
         }else if(!basketball&&!p->made&&old_z>CUP_PONG_CUP_HEIGHT&&z<=CUP_PONG_CUP_HEIGHT&&vz<0){
             float u=(old_z-CUP_PONG_CUP_HEIGHT)/(old_z-z);
@@ -69,10 +71,11 @@ void toss_simulate(bool basketball,const BowlThrow *shot,float aim_x,float aim_y
                 float px,py;toss_cup_position(i,&px,&py);
                 float distance=hypotf(cx-px,cy-py);
                 if(distance<.10f-r){
-                    p->made=true;p->cup=(int)i;x=px;y=py;z=CUP_PONG_CUP_HEIGHT-.05f;
+                    p->made=true;p->score_at=t;p->cup=(int)i;x=px;y=py;z=CUP_PONG_CUP_HEIGHT-.05f;
                     vx=vy=0;vz=-.2f;settled_at=t+.35f;break;
                 }
                 if(distance<.10f+r){
+                    if(!p->rim)p->rim_at=t;
                     p->rim=true;z=CUP_PONG_CUP_HEIGHT+r;vz=fabsf(vz)*.35f;
                     vx+=(cx-px)*5;vy+=(cy-py)*5;break;
                 }
@@ -100,10 +103,22 @@ void toss_simulate(bool basketball,const BowlThrow *shot,float aim_x,float aim_y
         }
         if(p->made&&!basketball&&z<.05f)z=.05f;
         if(p->made&&basketball&&z<r){z=r;if(settled_at<0)settled_at=t+.3f;}
+        // Cup pong keeps its first off-table crossing. Basketball needs the
+        // complete path to distinguish an overshoot from a returning rebound.
+        if(!basketball&&p->out_at<0&&(fabsf(x)>CUP_PONG_TABLE_HALF_WIDTH||y<0||y>3))p->out_at=t;
         p->points[p->count++]=(TossPoint){x,y,z,t};
         if((settled_at>=0&&t>=settled_at)||z<-1.2f||y>9||y<-1||fabsf(x)>4)break;
     }
     p->duration=p->points[p->count-1].t;
+    if(basketball&&!p->made){
+        for(unsigned i=0;i<p->count;i++){
+            const TossPoint *q=&p->points[i];
+            // Going behind the hoop at rim height, or wide of the court,
+            // isn't a yeet. The whole ball must clear the backboard's top.
+            if(q->y<=BASKETBALL_BACKBOARD_Y)p->out_at=-1;
+            else if(p->out_at<0&&q->z-r>BASKETBALL_BACKBOARD_TOP)p->out_at=q->t;
+        }
+    }
 }
 void toss_game_record(TossGame *g,bool basketball,const TossPath *p){
     if(g->over)return;

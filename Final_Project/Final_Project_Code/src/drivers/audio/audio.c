@@ -20,12 +20,22 @@ static volatile bool muted;
 static bool enabled;
 static uint32_t next_tick;
 static int last_dac=2048;
+static const struct { const uint8_t *data;unsigned samples; } clips[]={
+    [AUDIO_SILENT]={NULL,0},
+    [AUDIO_THEME]={audio_theme,AUDIO_THEME_SAMPLES},
+    [AUDIO_PINS]={audio_pins,AUDIO_PINS_SAMPLES},
+    [AUDIO_STRIKE]={audio_strike,AUDIO_STRIKE_SAMPLES},
+    [AUDIO_BASKETBALL_RIM]={audio_basketball_rim,AUDIO_BASKETBALL_RIM_SAMPLES},
+    [AUDIO_BASKETBALL_SWISH]={audio_basketball_swish,AUDIO_BASKETBALL_SWISH_SAMPLES},
+    [AUDIO_CUP_PONG_SUCCESS]={audio_cup_pong_success,AUDIO_CUP_PONG_SUCCESS_SAMPLES},
+    [AUDIO_YEET]={audio_yeet,AUDIO_YEET_SAMPLES},
+};
 void audio_play(unsigned clip){
     if(!enabled)return;
+    if(clip>=sizeof(clips)/sizeof(clips[0]))clip=AUDIO_SILENT;
     uint32_t irq=save_and_disable_interrupts();
     clip_id=clip;position=0;decoder=(AudioDecoder){0};
-    data=clip==AUDIO_THEME?audio_theme:clip==AUDIO_PINS?audio_pins:clip==AUDIO_STRIKE?audio_strike:NULL;
-    samples=clip==AUDIO_THEME?AUDIO_THEME_SAMPLES:clip==AUDIO_PINS?AUDIO_PINS_SAMPLES:clip==AUDIO_STRIKE?AUDIO_STRIKE_SAMPLES:0;
+    data=clips[clip].data;samples=clips[clip].samples;
     restore_interrupts(irq);
 }
 static void audio_tick(void){

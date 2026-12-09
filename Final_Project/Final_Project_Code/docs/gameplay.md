@@ -325,6 +325,14 @@ It stops when selecting a game/settings/player count. Bowling pin audio starts
 at the first simulated pin collision, synchronized to playback, once per shot.
 Gutters/misses that never touch pins are silent. A ten-pin result plays the strike
 clip after the pin sound. Returning home cancels effects and starts the theme.
+Basketball plays the rim clip at the first rim contact and the swish clip when
+the ball passes down through the hoop. Cup pong plays its success clip when the
+ball drops into a cup. Basketball plays "yeet" only for a missed shot that clears
+the top of the backboard (height 4.3) and passes the post (depth 6.25) without
+returning to its near side. Low/wide misses and returning rim/backboard rebounds
+do not trigger it. Cup pong plays "yeet" at the first off-table crossing
+(x outside -0.78 to 0.78, or depth outside 0 to 3). Made shots never play it.
+Clips can finish across player changes and the final results screen.
 Tuning edits and collection previews stay silent. Sounds play on the VGA board's
 MCP4822 VoutA, using Lab 1 GP5/6/7 wiring. Only reflash SPORTS_GROUND.uf2.
 
@@ -333,7 +341,7 @@ These commands do not change the game. One clip plays at a time; new collisions
 replace an old effect. Volume/mute reset on reboot. Hardware sound quality and
 Wi-Fi/VGA behavior while playing must be verified on the actual setup.
 
-To regenerate the assets from the three supplied MP3s, install imageio-ffmpeg
+To regenerate the assets from the seven supplied MP3s, install imageio-ffmpeg
 and numpy in the virtual environment and run `tools/convert_audio.py --input
 C:/Users/Kaelem/Downloads` from the project directory. They are only conversion
 dependencies; ordinary firmware builds use the committed .adpcm files and header.

@@ -5,6 +5,10 @@
 #define TOSS_POINTS 240
 #define BASKETBALL_SHOTS 10
 #define CUP_PONG_SHOTS 20
+#define BASKETBALL_COURT_HALF_WIDTH 3.0f
+#define BASKETBALL_COURT_LENGTH 6.0f
+#define BASKETBALL_BACKBOARD_Y 6.25f
+#define BASKETBALL_BACKBOARD_TOP 4.3f
 #define CUP_PONG_TABLE_HALF_WIDTH .78f
 #define CUP_PONG_RACK_BACK_Y 2.7f
 #define CUP_PONG_ROW_SPACING .18f
@@ -18,6 +22,9 @@ typedef struct {
     float duration;
     int cup;
     bool made, rim, backboard, bounced, side;
+    // First event times for synchronized audio; -1 means no event.
+    // Basketball out_at means a high overshoot that never returns past the post.
+    float rim_at,score_at,out_at;
 } TossPath;
 typedef struct {
     unsigned attempts, score, cups;

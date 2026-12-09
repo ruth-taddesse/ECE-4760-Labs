@@ -12,8 +12,20 @@ subprocess.run(['cc','-shared','-O2','-I'+str(ROOT/'src'),'-I'+str(ROOT/'tests/s
 lib=C.CDLL(str(OUT));lib.test_decode.argtypes=[C.POINTER(C.c_ubyte),C.c_uint,C.POINTER(C.c_int16)]
 class AudioTests(unittest.TestCase):
     def test_timing_menu_strike_gutter_and_tuning(self):self.assertEqual(lib.test_audio_events(),0)
+    def test_toss_collision_score_out_of_bounds_and_multiplayer(self):self.assertEqual(lib.test_toss_audio_events(),0)
+    def test_rim_asset_impact_starts_within_twenty_ms(self):
+        manifest=json.loads((ROOT/'assets/audio/manifest.json').read_text())
+        item=manifest['basketball_rim']
+        encoded=(ROOT/'assets/audio/basketball_rim.adpcm').read_bytes()
+        source=(C.c_ubyte*len(encoded)).from_buffer_copy(encoded);out=(C.c_int16*item['samples'])()
+        lib.test_decode(source,item['samples'],out)
+        peak=max(abs(sample) for sample in out)
+        onset=next(i for i,sample in enumerate(out) if abs(sample)>=peak*.1)
+        self.assertLess(onset/item['rate'],.02)
+        self.assertEqual(item['trim_start_seconds'],2.58)
     def test_asset_sizes_and_flash_budget(self):
         manifest=json.loads((ROOT/'assets/audio/manifest.json').read_text())
+        self.assertEqual(set(manifest),{'theme','pins','strike','basketball_rim','basketball_swish','cup_pong_success','yeet'})
         total=0
         for name,item in manifest.items():
             data=(ROOT/'assets/audio'/f'{name}.adpcm').read_bytes()
