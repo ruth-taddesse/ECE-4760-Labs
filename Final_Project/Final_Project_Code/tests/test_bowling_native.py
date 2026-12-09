@@ -293,7 +293,7 @@ class BowlingTests(unittest.TestCase):
             self.skipTest('Recorded training CSV is not present in this checkout')
         with (ROOT/'data/bowling.csv').open(newline='') as f:
             for r in csv.DictReader(f):groups.setdefault(r['trial_id'],[]).append(r)
-        model=json.loads((ROOT/'training/bowling_model_report.json').read_text())
+        model=json.loads((ROOT/'training/bowling_wireless_model_report.json').read_text())
         representatives={};summary=[]
         for rows in groups.values():
             ok,shot=classify(rows);self.assertTrue(ok)

@@ -5,7 +5,7 @@ static void (*service_hook)(void);
 void bowl_set_service_hook(void (*service)(void)){service_hook=service;}
 static void service_network(void){if(service_hook)service_hook();}
 static float clamp(float v,float lo,float hi){return fmaxf(lo,fminf(hi,v));}
-BowlTuning bowl_defaults(void) { return (BowlTuning){0,0,1,1,0.12f,9.0f,0}; }
+BowlTuning bowl_defaults(void) { return (BowlTuning){0,0,1,2.5f,0.12f,9.5f,0}; }
 bool bowl_set(BowlTuning *t,const char *key,float v) {
     if(!isfinite(v)) return false;
     #define SET(name,lo,hi) if(!strcmp(key,#name)){if(v<lo||v>hi)return false;t->name=v;return true;}

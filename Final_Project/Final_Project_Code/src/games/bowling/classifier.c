@@ -43,5 +43,20 @@ bool bowl_classify(const BowlFeatures *f,BowlThrow *r) {
     float hook=(w[4]-w[3])/total;
     r->hook=fabsf(hook)<0.12f ? 0 : copysignf((fabsf(hook)-0.12f)/0.88f,hook);
     r->power=clamp((f->peak-POWER_SLOW)/(POWER_FAST-POWER_SLOW),0,1);
+#ifdef WIRELESS_TARGET_MODEL
+    // Three nearby accepted gestures estimate user-reviewed power and hook.
+    float best_d[3]={FLT_MAX,FLT_MAX,FLT_MAX};int nearest[3]={0,0,0};
+    for(int i=0;i<TRAINING_TRIALS;i++){
+        float distance=0;
+        for(int j=0;j<13;j++){float z=(r->features[j]-training_features[i][j])/feature_scale[j];distance+=z*z/13.0f;}
+        for(int k=0;k<3;k++)if(distance<best_d[k]){
+            for(int q=2;q>k;q--){best_d[q]=best_d[q-1];nearest[q]=nearest[q-1];}
+            best_d[k]=distance;nearest[k]=i;break;
+        }
+    }
+    float weight=0,power=0,learned_hook=0;
+    for(int k=0;k<3;k++){float w=1/(.05f+best_d[k]);weight+=w;power+=w*training_targets[nearest[k]][0];learned_hook+=w*training_targets[nearest[k]][1];}
+    r->power=clamp(power/weight,0,1);r->hook=clamp(learned_hook/weight,-1,1);
+#endif
     return true;
 }

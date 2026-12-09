@@ -197,3 +197,22 @@ an unsaved sample, but accepted CSV files remain on the PC. Use
 
 New sample CSVs identify `hook_start_units=lane_distance`. The logger converts
 older fractional hook_start values to distance when restoring old sessions.
+
+## Model trained from the first wireless session
+
+Run `.venv/Scripts/python.exe tools/train_wireless_bowling.py` to regenerate
+`trained_model.h` and `training/bowling_wireless_model_report.json` from the
+20 authoritative per-throw CSVs. Each CSV is checked for completeness and feature
+agreement. Classification uses standardized class centers. Power/hook use three
+nearby recorded gestures, with reviewed targets normalized to speed gain 1 and
+hook gain 2.5. Ground defaults are now hook gain 2.5 and hook start 9.5.
+
+Leave-one-throw-out classification: 9/20 (45%). The old saved predictions matched
+5/20 labels (25%); this is a descriptive comparison, not independent-user validation.
+Held-out target mean absolute errors: power 0.092, hook 0.214, aim 1.206 degrees.
+Aim prediction was worse than a constant baseline (0.743 degrees), so automatic
+aim is not enabled. Power/hook improvement over constant baselines is slight.
+Aim remains adjustable manually. Individual friction/hook-start edits remain in
+the CSV but are not learned as gesture properties. Treat this as experimental;
+more varied and consistently labeled throws are needed. Flash both wireless boards
+to use this model and the matching default gains. Calibration is required afterward.
