@@ -1,0 +1,13 @@
+.section .rodata.audio,"a",%progbits
+.balign 4
+.global audio_theme
+audio_theme:
+.incbin "@PROJECT_SOURCE_DIR@/assets/audio/theme.adpcm"
+.balign 4
+.global audio_pins
+audio_pins:
+.incbin "@PROJECT_SOURCE_DIR@/assets/audio/pins.adpcm"
+.balign 4
+.global audio_strike
+audio_strike:
+.incbin "@PROJECT_SOURCE_DIR@/assets/audio/strike.adpcm"

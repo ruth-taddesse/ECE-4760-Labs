@@ -112,3 +112,20 @@ and calibration clicks; in game context it records while held and finishes on
 release. UP + red navigates back without colliding with held-throw behavior.
 Flash both Pico Ws with protocol v3 firmware. This applies to the wireless pair;
 legacy wired demos retain their original controls.
+
+## Ground-station audio (MCP4822 VoutA)
+
+Same SPI0 wiring as Lab 1: GP5 (physical 7) -> CS, GP6 (physical 9) -> SCK,
+GP7 (physical 10) -> SDI/MOSI. DAC VDD -> 3V3 (physical 36), VSS -> common GND,
+LDAC -> GND for immediate updates. Use VoutA into the same audio-output/amplifier
+circuit used in Lab 1. MISO/GP4 is unnecessary for this write-only DAC. Audio uses
+a claimed timer alarm at 12.5 kHz and SPI0 at 10 MHz, no PIO or DMA channels.
+The timer IRQ runs on core 0 at low priority; core 1 remains the VGA renderer.
+No GP2 timing/debug output is used. Controller wiring/firmware is unaffected.
+
+Playback data is mono IMA ADPCM in flash (~950 kB total); only a few decoder
+variables live in RAM. Full theme is 144.02 seconds, pin sound 2.67 seconds,
+strike effect 5.31 seconds. Converted source filenames/hashes are in
+`assets/audio/manifest.json`. Compressed assets are included in the ground UF2;
+MP3 playback or an SD card is not required. The 2 MB flash limit is checked by
+the linker; UF2 files are larger than the programmed binary because of framing.

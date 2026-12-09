@@ -1,0 +1,29 @@
+{
+  "theme": {
+    "source": "wii sports theme.mp3",
+    "sha256": "e824034fc493d98915152e876a417f4e06f5a638a84a7fc88cab5e473bdbbc4f",
+    "rate": 12500,
+    "samples": 1800272,
+    "seconds": 144.02176,
+    "bytes": 900136,
+    "codec": "IMA ADPCM low nibble first; initial predictor=0,index=0"
+  },
+  "pins": {
+    "source": "bowling sound effect.mp3",
+    "sha256": "173dee5fbb445ba6123d827e8c665e5d7e2b667b4c8649cf196e8ed062b9be58",
+    "rate": 12500,
+    "samples": 33379,
+    "seconds": 2.67032,
+    "bytes": 16690,
+    "codec": "IMA ADPCM low nibble first; initial predictor=0,index=0"
+  },
+  "strike": {
+    "source": "wii sports bowling strike.mp3",
+    "sha256": "1a70a1513992cca0ba89e07775d03615696ba2182708911486745bd1ab0c610f",
+    "rate": 12500,
+    "samples": 66322,
+    "seconds": 5.30576,
+    "bytes": 33161,
+    "codec": "IMA ADPCM low nibble first; initial predictor=0,index=0"
+  }
+}

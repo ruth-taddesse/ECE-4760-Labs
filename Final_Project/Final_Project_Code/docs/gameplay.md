@@ -317,3 +317,23 @@ same player count resumes it; selecting a different count starts a fresh match
 for that game. Each of the three games keeps its own match in RAM. Reboot clears
 matches. Tuning and sample collection do not participate in multiplayer scoring.
 Only SPORTS_GROUND.uf2 needs updating for multiplayer; controller protocol stays v3.
+
+## Ground-station sound
+
+The supplied Wii Sports theme loops on HOME only, restarting when returning home.
+It stops when selecting a game/settings/player count. Bowling pin audio starts
+at the first simulated pin collision, synchronized to playback, once per shot.
+Gutters/misses that never touch pins are silent. A ten-pin result plays the strike
+clip after the pin sound. Returning home cancels effects and starts the theme.
+Tuning edits and collection previews stay silent. Sounds play on the VGA board's
+MCP4822 VoutA, using Lab 1 GP5/6/7 wiring. Only reflash SPORTS_GROUND.uf2.
+
+USB commands: `MUTE`, `UNMUTE`, `VOLUME 0` through `VOLUME 100` (default 65).
+These commands do not change the game. One clip plays at a time; new collisions
+replace an old effect. Volume/mute reset on reboot. Hardware sound quality and
+Wi-Fi/VGA behavior while playing must be verified on the actual setup.
+
+To regenerate the assets from the three supplied MP3s, install imageio-ffmpeg
+and numpy in the virtual environment and run `tools/convert_audio.py --input
+C:/Users/Kaelem/Downloads` from the project directory. They are only conversion
+dependencies; ordinary firmware builds use the committed .adpcm files and header.

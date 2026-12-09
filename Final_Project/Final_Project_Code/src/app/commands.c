@@ -14,6 +14,7 @@
 void app_help(void){
     puts("# SPORTS_GROUND / Pico W / Wi-Fi AP PicoSports. Handheld joins automatically.");
     puts("# Short RED: select, calibrate, or throw. Joystick UP + RED: menu/cancel. Watch VGA cues.");
+    puts("# Ground audio: MUTE / UNMUTE / VOLUME 0-100 via USB. DAC VoutA GP5/6/7.");
     puts("# DIAG: Wi-Fi/UDP counters, VGA activity, and last received joystick values.");
     puts("# PICO SPORTS: USB terminal controls the VGA menus. W/S then Enter, or 1-5.");
     puts("# 1 BOWLING | 2 BASKETBALL | 3 CUP PONG | 4 SETTINGS | 5 QUIT");

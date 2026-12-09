@@ -28,6 +28,10 @@ if(PICO_BOARD STREQUAL "pico_w")
     add_executable(SPORTS_GROUND src/app/main.c src/wireless/ground_link.c
         src/wireless/radio.c src/wireless/wire.c ${SPORTS_APP_SOURCES}
         ${SPORTS_MODEL_SOURCES} ${SPORTS_VIEW_SOURCES} ${SPORTS_VGA_SOURCE})
+    configure_file(src/drivers/audio/assets.S.in ${CMAKE_CURRENT_BINARY_DIR}/audio_assets.S @ONLY)
+    target_sources(SPORTS_GROUND PRIVATE src/drivers/audio/audio.c src/drivers/audio/events.c ${CMAKE_CURRENT_BINARY_DIR}/audio_assets.S)
+    set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/audio_assets.S PROPERTIES OBJECT_DEPENDS "${PROJECT_SOURCE_DIR}/assets/audio/theme.adpcm;${PROJECT_SOURCE_DIR}/assets/audio/pins.adpcm;${PROJECT_SOURCE_DIR}/assets/audio/strike.adpcm")
+    target_link_libraries(SPORTS_GROUND hardware_spi hardware_timer hardware_irq)
     target_compile_definitions(SPORTS_GROUND PRIVATE SPORTS_SINGLE_BUFFER=1)
     foreach(target SPORTS_CONTROLLER SPORTS_GROUND)
         sports_configure_target(${target})

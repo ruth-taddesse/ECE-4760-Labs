@@ -6,6 +6,7 @@
 #include "pico/multicore.h"
 #include "hardware/clocks.h"
 #include "wireless/radio.h"
+#include "drivers/audio/audio.h"
 #include "drivers/vga/vga16_graphics_v3.h"
 
 int main(void) {
@@ -13,6 +14,7 @@ int main(void) {
     stdio_init_all();
     mutex_init(&app_lock);
     initVGA();
+    audio_init();
     app_input_init(time_us_64());
     // Start scanout before Wi-Fi claims PIO/DMA resources.
     bowl_game_reset(&app.game);
@@ -32,12 +34,13 @@ int main(void) {
             if(c=='\n'&&last_cr){last_cr=false;continue;}
             last_cr=c=='\r';
             if(c=='\r'||c=='\n') {
-                if(!overflow){input[used]=0;app_command(input);}used=0;overflow=false;
+                if(!overflow){input[used]=0;if(!audio_command(input))app_command(input);}used=0;overflow=false;
             } else if(c==8||c==127){if(used)used--;}
             else if(used<sizeof(input)-1)input[used++]=(char)c;
             else overflow=true;
         }
         source_poll();
+        audio_update();
         app_update_input(time_us_64());
         sleep_us(500);
     }
