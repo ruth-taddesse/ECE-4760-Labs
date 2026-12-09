@@ -5,7 +5,8 @@
 #define LWIP_NETCONN 0
 #define LWIP_TCP 0
 #define LWIP_UDP 1
-#define LWIP_DHCP 0
+#include "wifi_config.h"
+#define LWIP_DHCP SPORTS_WIFI_HOTSPOT
 #define LWIP_DNS 0
 #define LWIP_IPV4 1
 #define LWIP_IPV6 0

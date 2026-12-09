@@ -51,7 +51,7 @@ VGA claims PIO/DMA before Wi-Fi initialization.
 
 ## Network
 
-Defaults are in `src/wireless/wifi_config.h`: SSID `PicoSports`, password
+Direct-mode defaults are in `src/wireless/wifi_config.h`: SSID `PicoSports`, password
 `picosports4760`, ground IP `192.168.4.1`, handheld IP `192.168.4.2`, UDP port 4760.
 The ground station hosts the AP. There is no DHCP server or Internet connection;
 the computer does not need to join the network.

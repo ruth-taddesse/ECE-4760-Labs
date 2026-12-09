@@ -16,6 +16,7 @@ class RadioInitTests(unittest.TestCase):
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
+#define SPORTS_WIFI_NO_LOCAL
 #include "wireless/wifi_config.h"
 #define CYW43_AUTH_WPA2_AES_PSK 1
 #define CYW43_ITF_AP 1
@@ -29,6 +30,9 @@ static struct udp_pcb { int unused; } udp;
 static struct udp_pcb *pcb;
 static int peer,last_pm_error,active_pm;
 static bool is_ground,mode_enabled;
+static bool peer_known;
+#define SOF_BROADCAST 1
+#define ip_set_option(p,option) ((void)0)
 static uint32_t boot_session;
 static unsigned pm_calls,ap_calls,sta_calls;
 static uint32_t get_rand_32(void){return 42;}
@@ -52,15 +56,16 @@ static void udp_recv(struct udp_pcb *p,void (*cb)(void),void *arg){}
         source+=r'''
 int main(void){
     assert(radio_init(true));assert(is_ground);assert(active_pm==CYW43_NONE_PM);
-    assert(ap_calls==1 && sta_calls==0 && pm_calls==1);
+    assert(ap_calls==!SPORTS_WIFI_HOTSPOT && sta_calls==SPORTS_WIFI_HOTSPOT && pm_calls==1);
     mode_enabled=false;
     assert(radio_init(false));assert(!is_ground);assert(active_pm==CYW43_NONE_PM);
-    assert(ap_calls==1 && sta_calls==1 && pm_calls==2);
+    assert(ap_calls==!SPORTS_WIFI_HOTSPOT && sta_calls==1+SPORTS_WIFI_HOTSPOT && pm_calls==2);
 }
 '''
         with tempfile.TemporaryDirectory() as directory:
             path=Path(directory);(path/'radio.c').write_text(source)
-            subprocess.run(['cc','-O2','-I'+str(ROOT/'src'),str(path/'radio.c'),'-o',str(path/'radio')],check=True)
-            subprocess.run([str(path/'radio')],check=True,capture_output=True)
+            for hotspot in (0,1):
+                subprocess.run(['cc','-O2',f'-DSPORTS_WIFI_HOTSPOT={hotspot}','-I'+str(ROOT/'src'),str(path/'radio.c'),'-o',str(path/'radio')],check=True)
+                subprocess.run([str(path/'radio')],check=True,capture_output=True)
 
 if __name__=='__main__':unittest.main()

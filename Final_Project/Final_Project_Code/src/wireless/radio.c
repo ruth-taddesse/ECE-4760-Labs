@@ -18,17 +18,26 @@ static uint64_t last_rx,last_poll,max_poll_gap_us;
 static int last_link_status=100;
 static int last_join_error;
 static int last_pm_error;
+static bool peer_known;
+static uint64_t discovery_at;
+static bool station_mode(void){return SPORTS_WIFI_HOTSPOT||!is_ground;}
 static void receive(void *arg,struct udp_pcb *u,struct pbuf *p,const ip_addr_t *addr,u16_t port){
     (void)arg;(void)u;
     WirePacket packet;
     bool accepted=false,stale=false;
-    if(p && port==SPORTS_UDP_PORT && ip_addr_cmp(addr,&peer) && p->tot_len==sizeof(packet)){
+    bool same_peer=ip_addr_cmp(addr,&peer);
+    bool discover=SPORTS_WIFI_HOTSPOT&&(!peer_known||time_us_64()-last_rx>SPORTS_LINK_TIMEOUT_US);
+    if(p && port==SPORTS_UDP_PORT && (same_peer||discover) && p->tot_len==sizeof(packet)){
         pbuf_copy_partial(p,&packet,sizeof(packet),0);
         if(wire_valid(&packet,sizeof(packet),is_ground?WIRE_STATUS:WIRE_COMMAND)){
             // Reject reordered duplicates before replacing the latest-state mailbox.
             stale=packet.session==retired_session ||
                 (packet.session==rx_session&&!wire_newer(packet.sequence,rx_sequence));
             if(!stale){
+                if(SPORTS_WIFI_HOTSPOT&&(!peer_known||!same_peer)){
+                    peer=*addr;peer_known=true;
+                    printf("# UDP peer discovered: %s\n",ipaddr_ntoa(&peer));
+                }
                 if(packet.session!=rx_session){retired_session=rx_session;rx_session=packet.session;}
                 rx_sequence=packet.sequence;incoming=packet;available=true;
                 rx_ok++;last_rx=time_us_64();accepted=true;
@@ -40,21 +49,25 @@ static void receive(void *arg,struct udp_pcb *u,struct pbuf *p,const ip_addr_t *
 bool radio_init(bool ground){
     is_ground=ground;boot_session=get_rand_32();if(!boot_session)boot_session=1;
     if(cyw43_arch_init())return false;
-    if(ground)cyw43_arch_enable_ap_mode(SPORTS_WIFI_SSID,SPORTS_WIFI_PASSWORD,CYW43_AUTH_WPA2_AES_PSK);
+    if(ground&&!SPORTS_WIFI_HOTSPOT)cyw43_arch_enable_ap_mode(SPORTS_WIFI_SSID,SPORTS_WIFI_PASSWORD,CYW43_AUTH_WPA2_AES_PSK);
     else cyw43_arch_enable_sta_mode();
     // Bringing up the first interface installs CYW43_DEFAULT_PM. Override it
     // afterward so the low-latency link really stays out of power-save mode.
     last_pm_error=cyw43_wifi_pm(&cyw43_state,CYW43_NONE_PM);
     if(last_pm_error)printf("# Wi-Fi power-save disable failed / result=%d\n",last_pm_error);
+    if(!SPORTS_WIFI_HOTSPOT){
     ip4_addr_t ip,mask,gw;
     ip4addr_aton(ground?SPORTS_GROUND_IP:SPORTS_CONTROLLER_IP,&ip);
     ip4addr_aton("255.255.255.0",&mask);ip4addr_aton(SPORTS_GROUND_IP,&gw);
     netif_set_addr(&cyw43_state.netif[ground?CYW43_ITF_AP:CYW43_ITF_STA],&ip,&mask,&gw);
     ipaddr_aton(ground?SPORTS_CONTROLLER_IP:SPORTS_GROUND_IP,&peer);
+    peer_known=true;
+    }else ipaddr_aton("255.255.255.255",&peer);
     pcb=udp_new();if(!pcb)return false;
     if(udp_bind(pcb,IP_ADDR_ANY,SPORTS_UDP_PORT)!=ERR_OK)return false;
     udp_recv(pcb,receive,NULL);
-    printf("# %s / Wi-Fi %s / static IP %s / UDP %u\n",ground?"GROUND STATION":"CONTROLLER",SPORTS_WIFI_SSID,ground?SPORTS_GROUND_IP:SPORTS_CONTROLLER_IP,SPORTS_UDP_PORT);
+    ip_set_option(pcb,SOF_BROADCAST);
+    printf("# %s / Wi-Fi %s / %s / UDP %u\n",ground?"GROUND STATION":"CONTROLLER",SPORTS_WIFI_SSID,SPORTS_WIFI_HOTSPOT?"hotspot DHCP + peer discovery":"direct static IP",SPORTS_UDP_PORT);
     return true;
 }
 uint32_t radio_session(void){return boot_session;}
@@ -63,7 +76,7 @@ void radio_poll(void){
     if(last_poll&&now-last_poll>max_poll_gap_us)max_poll_gap_us=now-last_poll;
     last_poll=now;
     cyw43_arch_poll();
-    if(!is_ground){
+    if(station_mode()){
         int status=cyw43_wifi_link_status(&cyw43_state,CYW43_ITF_STA);
         if(status!=last_link_status){
             last_link_status=status;
@@ -80,20 +93,29 @@ void radio_poll(void){
 }
 bool radio_take(WirePacket *p){if(!available)return false;*p=incoming;available=false;return true;}
 void radio_send(const WirePacket *packet){
+    struct netif *n=&cyw43_state.netif[station_mode()?CYW43_ITF_STA:CYW43_ITF_AP];
+    if(SPORTS_WIFI_HOTSPOT&&(!netif_is_link_up(n)||ip4_addr_isany_val(*netif_ip4_addr(n))))return;
+    ip_addr_t destination=peer;
+    if(SPORTS_WIFI_HOTSPOT&&(!peer_known||time_us_64()-last_rx>SPORTS_LINK_TIMEOUT_US)){
+        // Repeat discovery at 4 Hz until the opposite role answers, then unicast.
+        uint64_t now=time_us_64();if(now<discovery_at)return;discovery_at=now+250000;
+        ipaddr_aton("255.255.255.255",&destination);
+    }
     struct pbuf *p=pbuf_alloc(PBUF_TRANSPORT,sizeof(*packet),PBUF_RAM);
     if(!p){tx_failed++;return;}
     err_t result=pbuf_take(p,packet,sizeof(*packet));
-    if(result==ERR_OK)result=udp_sendto(pcb,p,&peer,SPORTS_UDP_PORT);
+    if(result==ERR_OK)result=udp_sendto(pcb,p,&destination,SPORTS_UDP_PORT);
     if(result==ERR_OK)tx_ok++;else tx_failed++;
     pbuf_free(p);
 }
 void radio_debug_print(void){
-    struct netif *n=&cyw43_state.netif[is_ground?CYW43_ITF_AP:CYW43_ITF_STA];
+    struct netif *n=&cyw43_state.netif[station_mode()?CYW43_ITF_STA:CYW43_ITF_AP];
+    printf("# NETWORK mode=%s peer=%s discovered=%u\n",SPORTS_WIFI_HOTSPOT?"hotspot DHCP":"direct AP",ipaddr_ntoa(&peer),peer_known);
     printf("# RADIO role=%s ip=%s netif_up=%u link_up=%u sta_wifi=%d join_error=%d pm_error=%d "
            "tx_ok=%lu tx_failed=%lu rx_ok=%lu rejected=%lu stale=%lu rx_age_ms=%lld max_poll_gap_us=%llu\n",
            is_ground?"GROUND":"CONTROLLER",ip4addr_ntoa(netif_ip4_addr(n)),
            !!netif_is_up(n),!!netif_is_link_up(n),
-           is_ground?-99:cyw43_wifi_link_status(&cyw43_state,CYW43_ITF_STA),last_join_error,last_pm_error,
+           station_mode()?cyw43_wifi_link_status(&cyw43_state,CYW43_ITF_STA):-99,last_join_error,last_pm_error,
            (unsigned long)tx_ok,(unsigned long)tx_failed,(unsigned long)rx_ok,
            (unsigned long)rx_rejected,(unsigned long)rx_stale,
            rx_ok?(long long)((time_us_64()-last_rx)/1000):-1LL,(unsigned long long)max_poll_gap_us);

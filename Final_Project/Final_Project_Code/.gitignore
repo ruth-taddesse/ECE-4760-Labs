@@ -13,3 +13,4 @@ VGA_Previews
 build_wireless/
 build_demos/
 build_audio_tone/
+src/wireless/wifi_local.h
