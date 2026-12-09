@@ -104,6 +104,32 @@ static BowlVisual bowling_visual(const AppState *d,float elapsed){
     v.ball=(BowlBallSprite){bowling_project_x(x,y),bowling_project_y(y)-r,r};
     return v;
 }
+static void draw_bowling_status(const AppState *d,const BowlGame *shown,bool complete){
+    char text[100];
+    const char *status="";char color=BLUE;
+    switch(d->state){
+        case NEED_CAL:status="Controller flat, +Z up. Click RED or type CAL.";break;
+        case READY:status="READY: Hold RED to bowl. UP + RED for menu.";break;
+        case CALIBRATING:status="KEEP STILL / +Z UP";break;
+        case COUNTDOWN:snprintf(text,sizeof(text),"GET READY  %u",d->countdown);status=text;break;
+        case RECORDING:status=d->phase==1?"RECORDING / release RED to finish":"HOLD STILL";color=d->phase==1?MED_GREEN:BLUE;break;
+        case PLAYING:break;
+        case BAD_CAPTURE:status="PLEASE TRY AGAIN";color=RED;break;
+        case SENSOR_ERROR:status="CHECK IMU WIRING";color=RED;break;
+    }
+    if(shown->over)status="GAME OVER: RED/Enter or NEWGAME to play again.";
+    else if(d->state==PLAYING)status=complete?"Roll complete. RED/Enter for the next roll.":"BALL IN PLAY / wait for pins to settle";
+    ui_label(26,38,color,status);
+}
+static void draw_bowling_diagnostics(const AppState *d){
+    char text[100];
+    snprintf(text,sizeof(text),"Samples %u / I2C %u / gaps %u / rail %u",d->samples,d->errors,d->missed,d->rail);
+    ui_label(350,446-BOTTOM_SAFE_MARGIN,BLACK,text);
+}
+void draw_bowling_capture(const AppState *d,bool status,bool diagnostics){
+    if(status){fillRect(24,38,592,8,WHITE);draw_bowling_status(d,&d->game,false);}
+    if(diagnostics){fillRect(350,438,276,8,WHITE);draw_bowling_diagnostics(d);}
+}
 static void draw_bowling_frame(const AppState *d,bool scene_only){
     char text[100];
     float elapsed=(float)(time_us_64()-d->animation_start)/1000000.0f;
@@ -119,20 +145,7 @@ static void draw_bowling_frame(const AppState *d,bool scene_only){
         snprintf(text,sizeof(text),"Score %u",shown->total);ui_label(200,28,BLUE,text);
     }
     draw_scorecard(shown);
-    const char *status="";char color=BLUE;
-    switch(d->state){
-        case NEED_CAL:status="Controller flat, +Z up. Click RED or type CAL.";break;
-        case READY:status="READY: Hold RED to bowl. UP + RED for menu.";break;
-        case CALIBRATING:status="KEEP STILL / +Z UP";break;
-        case COUNTDOWN:snprintf(text,sizeof(text),"GET READY  %u",d->countdown);status=text;break;
-        case RECORDING:status=d->phase==1?"RECORDING / release RED to finish":"HOLD STILL";color=d->phase==1?MED_GREEN:BLUE;break;
-        case PLAYING:break;
-        case BAD_CAPTURE:status="PLEASE TRY AGAIN";color=RED;break;
-        case SENSOR_ERROR:status="CHECK IMU WIRING";color=RED;break;
-    }
-    if(shown->over)status="GAME OVER: RED/Enter or NEWGAME to play again.";
-    else if(d->state==PLAYING)status=complete?"Roll complete. RED/Enter for the next roll.":"BALL IN PLAY / wait for pins to settle";
-    ui_label(26,38,color,status);
+    draw_bowling_status(d,shown,complete);
     drawHLine(24,104,592,LIGHT_BLUE);
     ui_label(232,112,BLUE,"APPROACH / FULL LANE");
     // Match the sky blue surroundings of the basketball and cup pong scenes.
@@ -203,8 +216,7 @@ static void draw_bowling_frame(const AppState *d,bool scene_only){
         snprintf(text,sizeof(text),"%s / Power %.2f / Hook %+.2f",bowl_labels[d->shot.label],d->shot.power,d->shot.hook);
         ui_label(14,446-BOTTOM_SAFE_MARGIN,BLUE,text);
     }else ui_label(14,446-BOTTOM_SAFE_MARGIN,BLUE,"Start with the same grip used for your training throws.");
-    snprintf(text,sizeof(text),"Samples %u / I2C %u / gaps %u / rail %u",d->samples,d->errors,d->missed,d->rail);
-    ui_label(350,446-BOTTOM_SAFE_MARGIN,BLACK,text);
+    draw_bowling_diagnostics(d);
     if(shown->over)snprintf(text,sizeof(text),"Final score: %u / 300. Press RED/Enter to start a new game.",shown->total);
     else snprintf(text,sizeof(text),"%sframe %u / roll %u / %u pins standing",d->has_shot&&!complete?"Playing: ":"Next: ",shown->frame+1,shown->ball+1,(unsigned)__builtin_popcount(shown->standing));
     ui_label(14,460-BOTTOM_SAFE_MARGIN,BLUE,text);

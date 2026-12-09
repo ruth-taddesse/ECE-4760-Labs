@@ -11,4 +11,5 @@ void ui_fill_circle(int x,int y,int radius,char color);
 void ui_circle(int x,int y,int radius,char color);
 void ui_ellipse(int x,int y,int rx,int ry,char color);
 void ui_button(int x,int y,int w,int h,const char *name,const char *detail,bool selected);
+void ui_button_highlight(int x,int y,int w,int h,bool selected);
 #endif

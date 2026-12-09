@@ -99,20 +99,19 @@ static void draw_cup_pong_scene(const AppState *d){
     }
     if(aiming(d)){
         float depth=toss_cup_target_y(d->cup_pong.aim_y);
-        draw_aim_marker(table_x(d->cup_pong.aim_x*.65f,depth),table_y(depth,CUP_PONG_CUP_HEIGHT));
+        draw_cached_aim_marker(ANIMATION_CUP_PONG,table_x(d->cup_pong.aim_x*.65f,depth),table_y(depth,CUP_PONG_CUP_HEIGHT),true);
     }
 }
 void draw_cup_pong_game(const AppState *d,bool scene_only){
     static unsigned previous_rack;
     static bool previous_aim;
-    static float previous_aim_x,previous_aim_y;
     unsigned rack=rack_shown(d);bool aim=aiming(d);
     prepare_pong_ball(d);
+    float depth=toss_cup_target_y(d->cup_pong.aim_y);
     if(scene_only&&rack==previous_rack&&aim==previous_aim&&
-       (!aim||(d->cup_pong.aim_x==previous_aim_x&&d->cup_pong.aim_y==previous_aim_y))&&ui_sprite_present(false))return;
+       (!aim||draw_cached_aim_marker(ANIMATION_CUP_PONG,table_x(d->cup_pong.aim_x*.65f,depth),table_y(depth,CUP_PONG_CUP_HEIGHT),false))&&ui_sprite_present(false))return;
     clearLowFrame(0,WHITE);draw_cup_pong_scene(d);ui_sprite_present(true);
     draw_toss_hud(d,false);previous_rack=rack;previous_aim=aim;
-    previous_aim_x=d->cup_pong.aim_x;previous_aim_y=d->cup_pong.aim_y;
 }
 
 void draw_cup_pong_view(void){

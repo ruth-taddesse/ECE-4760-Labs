@@ -70,6 +70,19 @@ def simulate(shot,tuning=None,seed=42):
     return result
 
 class BowlingTests(unittest.TestCase):
+    def test_aiming_and_selection_preserve_scene_and_match_full_render(self):
+        lib.test_ui_updates_preserve_scene.argtypes=[C.c_int,C.c_int]
+        for view,variant in ((0,0),(2,0),(7,0),(6,0),(6,1),(3,0),(4,0),(3,1),(4,1)):
+            with self.subTest(view=view,variant=variant):
+                self.assertEqual(lib.test_ui_updates_preserve_scene(view,variant),0)
+
+    def test_live_capture_updates_do_not_repaint_scenery(self):
+        lib.test_capture_text_updates_preserve_scene.argtypes=[C.c_int,C.c_bool]
+        for view in (1,3,4,6):
+            with self.subTest(view=view):
+                self.assertEqual(lib.test_capture_text_updates_preserve_scene(view,False),0)
+        self.assertEqual(lib.test_capture_text_updates_preserve_scene(6,True),0)
+
     def test_five_player_complete_matches(self):
         self.assertEqual(lib.test_multiplayer_complete_matches(),0)
     def test_multiplayer_all_games_and_counts(self):
@@ -80,10 +93,10 @@ class BowlingTests(unittest.TestCase):
         lib.test_render_redraws.argtypes=[C.c_int,C.c_bool]
         lib.test_render_redraws.restype=C.c_uint
         # Two seconds of frame signals: a static result needs one draw, an
-        # edited result needs another, and normal bowling redraws its header
+        # moving the selected control preserves it, and normal bowling redraws its header
         # only at the start/end while animating the scene at every frame.
         self.assertEqual(lib.test_render_redraws(6,False),1)
-        self.assertEqual(lib.test_render_redraws(6,True),2)
+        self.assertEqual(lib.test_render_redraws(6,True),1)
         self.assertEqual(lib.test_render_redraws(1,False),2)
         self.assertEqual(lib.test_render_scene_draws(),2)
 

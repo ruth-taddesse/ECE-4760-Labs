@@ -37,6 +37,14 @@ background patches instead of clearing the lane on each frame. Basketball and
 cup pong likewise composite only the moving ball, preserving the court, hoop,
 table, and cup rack. Foreground cups and net strands mask the ball without being
 erased or repainted. The three games share the animation buffers to save RAM.
+During capture, only recording cues and visible sample/error counters refresh;
+incoming samples do not trigger scenery redraws. Tuning also updates its raw
+sample-transfer count independently of the plot and settings.
+Basketball/cup pong aiming saves just the crosshair background and composites
+its old/new positions without repainting the targets. Menu highlights and tuning
+or collection-review selections repaint their controls without clearing the screen.
+Changing screens, finishing a throw, switching players, or changing a plotted
+trajectory still requires a fresh scene.
 VGA currently runs with a 150 MHz system clock,
 which overclocks RP2040. Monitor and board stability still need bench testing.
 VGA claims PIO/DMA before Wi-Fi initialization.

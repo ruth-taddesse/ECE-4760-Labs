@@ -28,9 +28,30 @@ static jmp_buf draw_done;
 static int frames;
 static int frame_limit=1;
 static bool render_timing_test,render_change;
+static unsigned render_capture_mode;
 static unsigned frame_clears;
 static unsigned pin_writes;
 static bool render_aim;
+static bool render_ui;
+static unsigned render_ui_mismatch;
+static uint64_t ui_expected[60];
+static uint64_t frame_hash(void);
+static void change_ui(unsigned frame){
+    if(app.view==HOME_VIEW)app.menu_index=(frame/3)%5;
+    else if(app.view==SETTINGS_VIEW)app.settings_index=frame%2;
+    else if(app.view==PLAYER_SETUP_VIEW)app.player_choice=1+frame%5;
+    else if(app.view==BOWLING_TUNING_VIEW){
+        if(app.collection_review){
+            app.collection_row=frame%COLLECTION_ROWS;
+            app.collection_label=frame%5;app.collection_saving=frame%2;
+        }else app.tuning_index=frame%8;
+    }else{
+        TossGame *g=app.view==BASKETBALL_VIEW?&app.basketball:&app.cup_pong;
+        // Include small overlapping moves, large jumps and both depth extremes.
+        g->aim_x=frame<20?-.1f+frame*.01f:frame%3==0?-1:frame%3==1?1:(int)(frame%21)/10.0f-1;
+        g->aim_y=frame<20?.5f+frame*.001f:(frame%11)/10.0f;
+    }
+}
 static unsigned scene_draws;
 static unsigned toss_scene_draws;
 static uint64_t mock_time;
@@ -68,9 +89,25 @@ bool imu_calibrate(ImuBias*b){memset(b,0,sizeof(*b));return calibration_ok;}
 const char *imu_calibration_report(void){return "test";}
 void initVGA(void){}
 int draw_start_signal(void){
+    if(render_ui&&frames&&frame_hash()!=ui_expected[frames-1])render_ui_mismatch=frames;
     if(frames++>=frame_limit)longjmp(draw_done,1);
     if(render_timing_test){
         mock_time+=33334;
+        if(render_ui&&frames>1)change_ui(frames);
+        if(render_capture_mode&&frames>1){
+            if(frames==2)pin_writes=0;
+            if(render_capture_mode==2){
+                app.collection_raw=app.collection_raw+8>300?300:app.collection_raw+8;
+            }else{
+                app.samples+=4;
+                if(frames==20){app.state=COUNTDOWN;app.countdown=2;}
+                if(frames==25)app.countdown=1;
+                if(frames==30){app.state=RECORDING;app.phase=0;}
+                if(frames==35)app.phase=1;
+                if(frames==40){app.errors++;app.missed++;app.rail++;}
+                if(frames==50){app.state=COUNTDOWN;app.countdown=1;}
+            }
+        }
         if(render_change&&frames==3)app.tuning_index++;
         if(render_aim&&frames>1){
             if(frames==2)pin_writes=0;
@@ -209,6 +246,59 @@ static uint64_t frame_hash(void){
     uint64_t h=1469598103934665603ull;
     for(unsigned i=0;i<sizeof(pixels);i++){h^=pixels[i];h*=1099511628211ull;}
     return h;
+}
+int test_ui_updates_preserve_scene(int view,int variant){
+    memset(&app,0,sizeof(app));bowl_game_reset(&app.game);
+    toss_game_reset(&app.basketball);toss_game_reset(&app.cup_pong);
+    app.view=view;app.state=READY;app.tuning=bowl_defaults();app.player_choice=1;
+    app.sensor_ok=app.is_calibrated=app.wireless_connected=true;
+    if(variant){
+        app.state=PLAYING;app.has_shot=true;
+        if(view==BOWLING_TUNING_VIEW){
+            app.collecting=app.collection_review=true;app.collection_counts[0]=4;
+            app.path.count=1;app.path.duration=1;
+        }else{
+            app.shot=(BowlThrow){.power=.5f};game_finish_throw();app.animation_start=0;
+        }
+    }
+    AppState initial=app;
+    mock_time=100000000;frame_limit=1;
+    for(unsigned i=1;i<=60;i++){
+        if(i>1)change_ui(i);
+        mock_time+=33334;frames=0;
+        if(!setjmp(draw_done))app_render_loop();
+        ui_expected[i-1]=frame_hash();
+    }
+    app=initial;mock_time=100000000;frames=0;frame_limit=60;
+    frame_clears=scene_draws=toss_scene_draws=bounds_errors=render_ui_mismatch=0;
+    render_timing_test=render_ui=true;
+    if(!setjmp(draw_done))app_render_loop();
+    render_timing_test=render_ui=false;frame_limit=1;
+    if(render_ui_mismatch)return 100+render_ui_mismatch;
+    if(bounds_errors)return 2;
+    if(frame_clears!=1)return 3;
+    if((view==BASKETBALL_VIEW||view==CUP_PONG_VIEW)&&toss_scene_draws!=1)return 4;
+    return 0;
+}
+int test_capture_text_updates_preserve_scene(int view,bool raw_review){
+    memset(&app,0,sizeof(app));bowl_game_reset(&app.game);
+    toss_game_reset(&app.basketball);toss_game_reset(&app.cup_pong);
+    app.view=view;app.state=RECORDING;app.phase=1;app.tuning=bowl_defaults();
+    app.sensor_ok=app.is_calibrated=app.wireless_connected=true;
+    if(raw_review){
+        app.collecting=app.collection_review=app.has_shot=true;
+        app.state=PLAYING;app.path.count=1;app.path.duration=2;
+    }
+    mock_time=0;frames=0;frame_clears=scene_draws=toss_scene_draws=0;frame_limit=60;
+    render_change=render_aim=false;render_timing_test=true;render_capture_mode=raw_review?2:1;
+    if(!setjmp(draw_done))app_render_loop();
+    render_timing_test=false;render_capture_mode=0;frame_limit=1;
+    if(frame_clears!=1||pin_writes)return 1;
+    if(view==BOWLING_VIEW&&scene_draws!=1)return 2;
+    if((view==BASKETBALL_VIEW||view==CUP_PONG_VIEW)&&toss_scene_draws!=1)return 3;
+    uint64_t expected=frame_hash();frames=0;
+    if(!setjmp(draw_done))app_render_loop();
+    return expected==frame_hash()?0:4; // final live text matches a fresh full draw
 }
 int test_bowling_incremental_frames(void){
     enum { STEPS=80 };

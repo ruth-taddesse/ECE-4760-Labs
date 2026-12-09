@@ -23,6 +23,10 @@ void tuning_adjust(int direction){
     if(next!=v[i]&&bowl_set(&app.tuning,keys[i],next)&&app.has_shot)bowling_tuning_simulate();
     mutex_exit(&app_lock);
 }
+void draw_settings_selection(const AppState *d){
+    ui_button_highlight(24,100,592,80,d->settings_index==0);
+    ui_button_highlight(24,200,592,64,d->settings_index==1);
+}
 void draw_settings(const AppState *d){
     clearLowFrame(0,WHITE);ui_title(24,22,BLUE,"SETTINGS");
     ui_label(26,65,BLACK,"TUNING VIEW / select a game");
@@ -40,9 +44,7 @@ void draw_settings(const AppState *d){
 #define MAP_CENTER 124
 static int tx(float x){return MAP_CENTER+(int)lroundf(x*MAP_SCALE*4*DISPLAY_X_CORRECTION);}
 static int ty(float y){return MAP_BOTTOM-(int)lroundf(y*MAP_SCALE);}
-void draw_bowling_tuning(const AppState *d){
-    clearLowFrame(0,WHITE);ui_title(20,12,BLUE,"BOWLING TUNING");
-    ui_label(20,42,BLACK,"TOP DOWN / FULL RACK / NO SCORING");
+static void draw_tuning_status(const AppState *d){
     char line[100];
     const char *status=d->is_calibrated?"Hold RED: record / release: finish":"Flat +Z up / RED: calibrate";
     if(d->state==CALIBRATING)status="CALIBRATING / keep still";
@@ -55,28 +57,24 @@ void draw_bowling_tuning(const AppState *d){
     if(!d->wireless_connected)status="CONTROLLER OFFLINE / power on handheld Pico W";
     bool error=!d->wireless_connected||!d->sensor_ok||d->state==SENSOR_ERROR||d->state==BAD_CAPTURE;
     ui_label(20,66,error?RED:d->state==RECORDING&&d->phase==1?MED_GREEN:BLUE,status);
-    int left=tx(-BOWL_HALF_WIDTH),right=tx(BOWL_HALF_WIDTH),top=ty(BOWL_LENGTH);
-    fillRect(left-6,top,right-left+13,MAP_BOTTOM-top+1,DARK_BLUE);
-    fillRect(left,top,right-left+1,MAP_BOTTOM-top+1,ORANGE);
-    drawHLine(left,MAP_BOTTOM,right-left+1,BLUE);
-    for(int m=0;m<=18;m+=3){snprintf(line,sizeof(line),"%2d",m);ui_label(52,ty(m)-3,BLUE,line);drawHLine(left,ty(m),right-left+1,DARK_ORANGE);}
-    ui_label(22,100,BLUE,"Lane: 18 x 1.96");
-    ui_label(22,114,BLACK,"Width shown 4x");
-    ui_label(85,430,BLUE,"RELEASE");
-    if(d->has_shot){
-        for(unsigned i=1;i<d->path.count;i++){
-            const BowlPoint *a=&d->path.points[i-1],*b=&d->path.points[i];
-            drawLine(tx(a->x),ty(a->y),tx(b->x),ty(b->y),BLUE);
-        }
-        if(d->path.count){const BowlPoint *end=&d->path.points[d->path.count-1];ui_fill_circle(tx(end->x),ty(end->y),3,RED);}
-    }
-    for(int i=0;i<10;i++){
-        float x,y;bowl_pin(i,&x,&y);
-        ui_fill_circle(tx(x),ty(y),2,d->has_shot&&d->path.pin==i?RED:WHITE);
-    }
-    drawHLine(left,ty(d->tuning.hook_start),right-left+1,MED_GREEN);
-    ui_label(22,ty(d->tuning.hook_start)-4,MED_GREEN,"HOOK");
-    ui_fill_circle(tx(d->tuning.start_x),MAP_BOTTOM,3,BLUE);
+}
+static void draw_tuning_diagnostics(const AppState *d){
+    char line[100];
+    snprintf(line,sizeof(line),"Samples %u / I2C %u / gaps %u / rail %u",d->samples,d->errors,d->missed,d->rail);ui_label(215,432,DARK_BLUE,line);
+}
+static void draw_tuning_raw_count(const AppState *d){
+    char line[80];snprintf(line,sizeof(line),"Raw samples received: %u",d->collection_raw);
+    ui_label(215,344,BLACK,line);
+}
+void draw_bowling_tuning_capture(const AppState *d,bool status,bool diagnostics){
+    if(status){fillRect(20,66,596,8,WHITE);draw_tuning_status(d);}
+    if(diagnostics){fillRect(215,432,406,8,WHITE);draw_tuning_diagnostics(d);}
+}
+void draw_bowling_tuning_raw(const AppState *d){
+    if(d->collecting&&d->collection_review){fillRect(215,344,406,8,WHITE);draw_tuning_raw_count(d);}
+}
+static void draw_tuning_panel(const AppState *d){
+    char line[100];
     ui_label(215,96,BLUE,"PARAMETER        VALUE     STEP");
     float v[7];values(&d->tuning,v);
     for(int i=0;i<7;i++){
@@ -131,7 +129,7 @@ void draw_bowling_tuning(const AppState *d){
                 drawTextGLCD(215,y,line,BLACK,selected?LIGHT_BLUE:WHITE);
             }
             snprintf(line,sizeof(line),"Prediction: %s",bowl_labels[d->collection_prediction.label]);ui_label(215,323,BLUE,line);
-            snprintf(line,sizeof(line),"Raw samples received: %u",d->collection_raw);ui_label(215,344,BLACK,line);
+            draw_tuning_raw_count(d);
             ui_label(215,367,BLUE,d->collection_saving?"SAVING / waiting for PC confirmation":"UP/DOWN choose / LEFT/RIGHT edit");
             if(d->collection_counts[d->collection_label]>=4)ui_label(215,389,RED,"Label full: relabel or retry");
             else ui_label(215,389,BLACK,"UP/DOWN continues to the next page");
@@ -144,8 +142,43 @@ void draw_bowling_tuning(const AppState *d){
         }
     }
     drawHLine(207,426,406,LIGHT_BLUE);
-    snprintf(line,sizeof(line),"Samples %u / I2C %u / gaps %u / rail %u",d->samples,d->errors,d->missed,d->rail);ui_label(215,432,DARK_BLUE,line);
+    draw_tuning_diagnostics(d);
 }
+void draw_bowling_tuning(const AppState *d){
+    clearLowFrame(0,WHITE);ui_title(20,12,BLUE,"BOWLING TUNING");
+    ui_label(20,42,BLACK,"TOP DOWN / FULL RACK / NO SCORING");
+    char line[100];
+    draw_tuning_status(d);
+    int left=tx(-BOWL_HALF_WIDTH),right=tx(BOWL_HALF_WIDTH),top=ty(BOWL_LENGTH);
+    fillRect(left-6,top,right-left+13,MAP_BOTTOM-top+1,DARK_BLUE);
+    fillRect(left,top,right-left+1,MAP_BOTTOM-top+1,ORANGE);
+    drawHLine(left,MAP_BOTTOM,right-left+1,BLUE);
+    for(int m=0;m<=18;m+=3){snprintf(line,sizeof(line),"%2d",m);ui_label(52,ty(m)-3,BLUE,line);drawHLine(left,ty(m),right-left+1,DARK_ORANGE);}
+    ui_label(22,100,BLUE,"Lane: 18 x 1.96");
+    ui_label(22,114,BLACK,"Width shown 4x");
+    ui_label(85,430,BLUE,"RELEASE");
+    if(d->has_shot){
+        for(unsigned i=1;i<d->path.count;i++){
+            const BowlPoint *a=&d->path.points[i-1],*b=&d->path.points[i];
+            drawLine(tx(a->x),ty(a->y),tx(b->x),ty(b->y),BLUE);
+        }
+        if(d->path.count){const BowlPoint *end=&d->path.points[d->path.count-1];ui_fill_circle(tx(end->x),ty(end->y),3,RED);}
+    }
+    for(int i=0;i<10;i++){
+        float x,y;bowl_pin(i,&x,&y);
+        ui_fill_circle(tx(x),ty(y),2,d->has_shot&&d->path.pin==i?RED:WHITE);
+    }
+    drawHLine(left,ty(d->tuning.hook_start),right-left+1,MED_GREEN);
+    ui_label(22,ty(d->tuning.hook_start)-4,MED_GREEN,"HOOK");
+    ui_fill_circle(tx(d->tuning.start_x),MAP_BOTTOM,3,BLUE);
+    draw_tuning_panel(d);
+}
+void draw_bowling_tuning_panel(const AppState *d){
+    fillRect(207,88,425,356,WHITE);
+    draw_tuning_panel(d);
+    draw_bowling_tuning_capture(d,true,false);
+}
+
 bool settings_handle_command(const char *line){
     if(strncmp(line,"SET ",4)&&strcmp(line,"RESET")&&strcmp(line,"REPLAY"))return false;
     char key[32],extra;float value;

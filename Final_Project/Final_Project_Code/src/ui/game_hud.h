@@ -4,5 +4,7 @@
 float toss_elapsed(const AppState *state);
 bool toss_complete(const AppState *state);
 void draw_toss_hud(const AppState *state,bool basketball);
+void draw_toss_capture_status(const AppState *state);
 void draw_aim_marker(int x,int y);
+bool draw_cached_aim_marker(unsigned owner,int x,int y,bool fresh);
 #endif

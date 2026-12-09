@@ -124,7 +124,7 @@ static void draw_basketball_scene(const AppState *d){
     }
 
     draw_basket();
-    if(aiming(d))draw_aim_marker(ball_x(d->basketball.aim_x*1.8f,6),179);
+    if(aiming(d))draw_cached_aim_marker(ANIMATION_BASKETBALL,ball_x(d->basketball.aim_x*1.8f,6),179,true);
 }
 static void draw_basket(void){
     // Backboard and rim share the simulation's depth and height projection.
@@ -147,12 +147,12 @@ static void draw_basket(void){
 }
 void draw_basketball_game(const AppState *d,bool scene_only){
     static bool previous_aim;
-    static float previous_aim_x;
     bool aim=aiming(d);
     prepare_basketball(d);
-    if(scene_only&&aim==previous_aim&&(!aim||d->basketball.aim_x==previous_aim_x)&&ui_sprite_present(false))return;
+    if(scene_only&&aim==previous_aim&&
+       (!aim||draw_cached_aim_marker(ANIMATION_BASKETBALL,ball_x(d->basketball.aim_x*1.8f,6),179,false))&&ui_sprite_present(false))return;
     clearLowFrame(0,WHITE);draw_basketball_scene(d);ui_sprite_present(true);
-    draw_toss_hud(d,true);previous_aim=aim;previous_aim_x=d->basketball.aim_x;
+    draw_toss_hud(d,true);previous_aim=aim;
 }
 
 void draw_basketball_view(void){

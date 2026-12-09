@@ -16,11 +16,14 @@ static void menu_footer(void){
     drawHLine(24,454-BOTTOM_SAFE_MARGIN,592,LIGHT_BLUE);
     ui_label(26,468-BOTTOM_SAFE_MARGIN,BLUE,"Pico W + MPU6050 / Joystick + USB keyboard / VGA");
 }
-void draw_menu(const AppState *d){
-    menu_frame();
-    ui_label(26,100,BLUE,"CHOOSE YOUR GAME");
+static void draw_menu_choice(const AppState *d,unsigned i,bool highlight_only){
+    if(highlight_only){
+        if(i<3)ui_button_highlight(24+i*204,126,184,142,d->menu_index==i);
+        else ui_button_highlight(i==3?24:330,292,286,64,d->menu_index==i);
+        return;
+    }
     const char *names[]={"1  BOWLING","2  BASKETBALL","3  CUP PONG"};
-    for(int i=0;i<3;i++){
+    if(i<3){
         int x=24+i*204;
         ui_button(x,126,184,142,names[i],i==0?"10 frames":i==1?"10-shot challenge":"10 cups / 20 throws",d->menu_index==(unsigned)i);
         if(i==0){
@@ -37,8 +40,16 @@ void draw_menu(const AppState *d){
             ui_fill_circle(x+95,158,5,ORANGE);
         }
     }
-    ui_button(24,292,286,64,"4  SETTINGS","Aim, power, curve, calibration",d->menu_index==3);
-    ui_button(330,292,286,64,"5  QUIT","Stop this session",d->menu_index==4);
+    else if(i==3)ui_button(24,292,286,64,"4  SETTINGS","Aim, power, curve, calibration",d->menu_index==3);
+    else if(i==4)ui_button(330,292,286,64,"5  QUIT","Stop this session",d->menu_index==4);
+}
+void draw_menu_selection(const AppState *d,unsigned old){
+    draw_menu_choice(d,old,true);draw_menu_choice(d,d->menu_index,true);
+}
+void draw_menu(const AppState *d){
+    menu_frame();
+    ui_label(26,100,BLUE,"CHOOSE YOUR GAME");
+    for(unsigned i=0;i<5;i++)draw_menu_choice(d,i,false);
     ui_label(26,386,BLACK,"Joystick: left/right across tiles; up/down changes row.");
     ui_label(26,400,BLACK,"Press joystick RED to select the highlighted option.");
     ui_label(26,416,BLACK,"USB keyboard: W/S + Enter, or 1-5, also works.");
@@ -94,14 +105,19 @@ bool menu_handle_command(const char *line){
     return false;
 }
 
+static void draw_player_choice(const AppState *d,unsigned i,bool highlight_only){
+    if(highlight_only){ui_button_highlight(24,126+(i-1)*52,592,44,d->player_choice==i);return;}
+    char title[20];snprintf(title,sizeof(title),"%u PLAYER%s",i,i==1?"":"S");
+    ui_button(24,126+(i-1)*52,592,44,title,"",d->player_choice==i);
+}
+void draw_player_setup_selection(const AppState *d,unsigned old){
+    draw_player_choice(d,old,true);draw_player_choice(d,d->player_choice,true);
+}
 void draw_player_setup(const AppState *d){
     clearLowFrame(0,WHITE);ui_title(24,24,BLUE,"PLAYERS");
     const char *name=d->selected_game==BOWLING_VIEW?"BOWLING":d->selected_game==BASKETBALL_VIEW?"BASKETBALL":"CUP PONG";
     ui_label(26,70,BLUE,name);ui_label(26,100,BLACK,"Choose 1 to 5 players / one shared controller");
-    for(unsigned i=1;i<=5;i++){
-        char title[20];snprintf(title,sizeof(title),"%u PLAYER%s",i,i==1?"":"S");
-        ui_button(24,126+(i-1)*52,592,44,title,"",d->player_choice==i);
-    }
+    for(unsigned i=1;i<=5;i++)draw_player_choice(d,i,false);
     ui_label(26,406,BLUE,"Joystick: choose / click RED: start / hold: back");
     ui_label(26,427,BLACK,"Same count resumes progress. NEWGAME resets all players.");
 }

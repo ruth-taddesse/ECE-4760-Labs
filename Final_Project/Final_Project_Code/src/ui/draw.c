@@ -50,9 +50,11 @@ void ui_ellipse(int x,int y,int rx,int ry,char color){
     }
 }
 
-void ui_button(int x,int y,int w,int h,const char *name,const char *detail,bool selected){
-    fillRect(x,y,w,h,WHITE);
+void ui_button_highlight(int x,int y,int w,int h,bool selected){
     drawRect(x,y,w,h,selected?BLUE:LIGHT_BLUE);
-    if(selected)drawRect(x+2,y+2,w-4,h-4,BLUE);
+    drawRect(x+2,y+2,w-4,h-4,selected?BLUE:WHITE);
+}
+void ui_button(int x,int y,int w,int h,const char *name,const char *detail,bool selected){
+    fillRect(x,y,w,h,WHITE);ui_button_highlight(x,y,w,h,selected);
     ui_label(x+12,y+14,BLUE,name);ui_label(x+12,y+h-22,BLACK,detail);
 }
