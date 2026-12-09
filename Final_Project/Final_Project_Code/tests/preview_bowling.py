@@ -15,6 +15,11 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'build/bowling_ui'
 WIDE = OUT / 'monitor_16x9'
 SCENES = [
+    ('49_player_setup', 7, 1, 5, 0),
+    ('50_multiplayer_results', 8, 1, 0, 0),
+    ('51_multiplayer_bowling', 1, 1, 15, 0),
+    ('52_multiplayer_basketball', 3, 1, 15, 0),
+    ('53_multiplayer_cup_pong', 4, 1, 15, 0),
     ('01_game_menu', 0, 1, 0, 0),
     ('02_calibrate', 1, 0, 0, 0),
     ('03_ready', 1, 1, 0, 0),

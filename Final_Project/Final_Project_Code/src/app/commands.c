@@ -17,6 +17,7 @@ void app_help(void){
     puts("# DIAG: Wi-Fi/UDP counters, VGA activity, and last received joystick values.");
     puts("# PICO SPORTS: USB terminal controls the VGA menus. W/S then Enter, or 1-5.");
     puts("# 1 BOWLING | 2 BASKETBALL | 3 CUP PONG | 4 SETTINGS | 5 QUIT");
+    puts("# Choose a game, then 1-5 players and Enter/START. One controller, alternating turns.");
     puts("# Basketball: 10 shots, 2 points per basket. Cup pong: clear 10 cups in 20 throws.");
     puts("# Joystick aims; cup pong UP/DOWN sets target depth. Medium power reaches target.");
     puts("# MENU: game menu | BACK: previous screen | SETTINGS: tuning | QUIT: stop session");
@@ -29,6 +30,7 @@ void app_help(void){
     puts("# Ten frames with strike/spare bonuses. NEWGAME resets the match; SCORE prints the scorecard.");
 }
 void app_command(const char *input){
+    game_update_turn();
     // Normalize the command word; settings handles parameter names.
     char normalized[128];
     size_t length=strlen(input);
@@ -46,11 +48,14 @@ void app_command(const char *input){
     bool busy=app.state==RECORDING||app.state==COUNTDOWN||app.state==CALIBRATING;
     // Navigation may cancel a pending capture; never leave acquisition running behind a menu.
     bool home=!strcmp(line,"MENU")||!strcmp(line,"HOME");
-    bool quit=!strcmp(line,"QUIT")||!strcmp(line,"Q")||!strcmp(line,"5");
-    bool settings=!strcmp(line,"SETTINGS")||(!busy&&!strcmp(line,"4"));
+    bool quit=!strcmp(line,"QUIT")||!strcmp(line,"Q")||(app.view==HOME_VIEW&&!strcmp(line,"5"));
+    bool settings=!strcmp(line,"SETTINGS")||(app.view==HOME_VIEW&&!busy&&!strcmp(line,"4"));
     if(home||quit||settings||!strcmp(line,"BACK")){
-        if(busy||app.view==BOWLING_TUNING_VIEW)source_request(OP_STOP);
+        if(busy||app.view==BOWLING_TUNING_VIEW||app.turn_pending)source_request(OP_STOP);
+        if(app.turn_pending){mutex_enter_blocking(&app_lock);app.has_shot=false;mutex_exit(&app_lock);}
+        game_update_turn();
         mutex_enter_blocking(&app_lock);
+        game_store_player();
         if(busy){app.state=calibrated?READY:NEED_CAL;app.has_shot=false;}
         if(app.view==BOWLING_TUNING_VIEW){app.collecting=false;collection_cancel();app.has_shot=false;app.state=calibrated?READY:NEED_CAL;}
         if(!strcmp(line,"BACK")&&app.view==BOWLING_TUNING_VIEW)app.view=SETTINGS_VIEW;
@@ -60,6 +65,7 @@ void app_command(const char *input){
         mutex_exit(&app_lock);puts("OK,navigation");return;
     }
     if(app.collecting&&strcmp(line,"CAL")&&strcmp(line,"THROW")&&line[0]&&strcmp(line,"STOP")&&strcmp(line,"INFO")&&strcmp(line,"HELP")&&!(app.collection_review&&(!strncmp(line,"SET ",4)||!strcmp(line,"RESET")||!strcmp(line,"REPLAY")))){puts("ERR,Use collection controls; review parameters after capture");return;}
+    if(app.view==PLAYER_SETUP_VIEW){if(menu_handle_command(line))return;puts("ERR,Choose 1-5 players then Enter/START");return;}
     if(!strcmp(line,"NEWGAME")){
         source_request(OP_STOP);
         mutex_enter_blocking(&app_lock);
@@ -67,6 +73,8 @@ void app_command(const char *input){
         mutex_exit(&app_lock);puts("OK,new_game");return;
     }
     if(!strcmp(line,"SCORE")){
+        const MultiplayerGame *m=game_players(&app);
+        if(m->initialized){for(unsigned i=0;i<m->count;i++)printf("PLAYER,%u,score=%u\n",i+1,(app.view==BOWLING_VIEW||app.selected_game==BOWLING_VIEW&&app.view==RESULTS_VIEW)?m->bowling[i].total:m->toss[i].score);}
         if(toss_view(app.view)){
             const TossGame *g=app.view==BASKETBALL_VIEW?&app.basketball:&app.cup_pong;
             printf("SCORE,game=%s,score=%u,attempts=%u,remaining=%u,over=%u\n",
@@ -86,6 +94,7 @@ void app_command(const char *input){
         return;
     }
     if(!strcmp(line,"TUNE") || (app.view==SETTINGS_VIEW&&!line[0])){
+        if(app.turn_pending){mutex_enter_blocking(&app_lock);app.has_shot=false;mutex_exit(&app_lock);game_update_turn();}
         if(!line[0]&&app.view==SETTINGS_VIEW&&app.settings_index==1){app_command("BACK");return;}
         source_request(OP_STOP);
         mutex_enter_blocking(&app_lock);

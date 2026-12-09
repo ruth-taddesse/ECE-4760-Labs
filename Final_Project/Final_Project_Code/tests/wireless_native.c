@@ -21,7 +21,7 @@ int test_remote_toss(void){
         WirePacket p={0};p.magic=WIRE_MAGIC;p.version=WIRE_VERSION;p.kind=WIRE_STATUS;
         p.session=77;p.sequence=1;p.state=READY;p.healthy=p.calibrated=1;p.joy_x=p.joy_y=2048;
         deliver(&p,100000);p.target=123;p.request=remote_request;p.sequence++;deliver(&p,120000);
-        app_command(view==BASKETBALL_VIEW?"2":"3");app_command("THROW");
+        app_command(view==BASKETBALL_VIEW?"2":"3");if(app.view==PLAYER_SETUP_VIEW)app_command("");app_command("THROW");
         if(app.view!=view||remote_operation!=OP_THROW||app.state!=RECORDING)return 1;
         p.request=remote_request;p.state=PLAYING;p.shot.power=.5f;p.shot.label=1;
         p.sequence++;deliver(&p,200000);
@@ -31,7 +31,7 @@ int test_remote_toss(void){
         p.sequence++;deliver(&p,240000);
         if(memcmp(g,&saved,sizeof(saved))||started!=app.animation_start)return 3;
         app_command("THROW");if(app.state!=PLAYING)return 4;
-        app_command("MENU");app_command(view==BASKETBALL_VIEW?"3":"2");
+        app_command("MENU");app_command(view==BASKETBALL_VIEW?"3":"2");if(app.view==PLAYER_SETUP_VIEW)app_command("");
         p.sequence++;deliver(&p,260000);
         const TossGame *other=view==BASKETBALL_VIEW?&app.cup_pong:&app.basketball;
         if(other->attempts||app.has_shot||memcmp(g,&saved,sizeof(saved)))return 5;
@@ -53,10 +53,11 @@ int test_remote(void){
     p.joy_x=0;p.sequence++;deliver(&p,140000);update_joystick(mock_time);
     if(app.menu_index!=1||app.tuning.start_x!=0)return 3;
     p.joy_x=2048;p.select_count++;p.sequence++;deliver(&p,160000);update_joystick(mock_time);
-    if(app.view!=BASKETBALL_VIEW)return 4;
+    if(app.view!=PLAYER_SETUP_VIEW)return 4;
+    app_command("");
     p.sequence++;deliver(&p,180000);update_joystick(mock_time);
     if(app.view!=BASKETBALL_VIEW)return 5; // repeated button count does not click again
-    app_command("MENU");app_command("1");app_command("THROW");
+    app_command("MENU");app_command("1");if(app.view==PLAYER_SETUP_VIEW)app_command("");app_command("THROW");
     uint32_t requested=remote_request;
     if(remote_operation!=OP_THROW||app.state!=RECORDING)return 6;
     p.state=PLAYING;p.shot.power=.5f;p.shot.hook=0;p.shot.label=1;
@@ -78,7 +79,7 @@ int test_remote(void){
     p.session=88;p.sequence=1;p.select_count=100;p.menu_count=100;deliver(&p,4500000);
     if(!remote_connected||remote_press||remote_operation!=OP_STOP)return 13;
     // Calibration acknowledgement/completion is asynchronous.
-    app_command("MENU");app_command("1");app_command("CAL");
+    app_command("MENU");app_command("1");if(app.view==PLAYER_SETUP_VIEW)app_command("");app_command("CAL");
     p.target=123;p.request=remote_request;p.sequence++;p.state=CALIBRATING;p.calibrated=0;
     deliver(&p,4520000);if(app.state!=CALIBRATING||!remote_acked)return 14;
     p.sequence++;p.state=READY;p.calibrated=1;deliver(&p,4540000);
@@ -104,6 +105,7 @@ int test_remote_joystick_without_imu(void){
         if(app.menu_index!=moves[i][2]||healthy)return (int)i+1;
     }
     p.select_count++;p.sequence++;now+=20000;deliver(&p,now);update_joystick(now);
+    if(app.view!=PLAYER_SETUP_VIEW)return 10;app_command("");
     if(app.view!=BOWLING_VIEW||app.state!=SENSOR_ERROR)return 10;
     // A duplicate count must not perform a second selection.
     p.sequence++;now+=20000;deliver(&p,now);update_joystick(now);
@@ -123,7 +125,7 @@ int test_remote_match(void){
     remote_connected=false;remote_session=0;remote_request=1;remote_send_at=0;remote_press=false;
     WirePacket p={0};p.session=111;p.healthy=p.calibrated=1;p.state=READY;p.joy_x=p.joy_y=2048;
     uint64_t now=100000;p.sequence=1;deliver(&p,now);
-    p.target=123;p.request=remote_request;p.sequence++;deliver(&p,now+=20000);app_command("1");
+    p.target=123;p.request=remote_request;p.sequence++;deliver(&p,now+=20000);app_command("1");if(app.view==PLAYER_SETUP_VIEW)app_command("");
     mock_time+=100000;source_poll();if(sent.phase!=1)return 20;
     app.tuning.start_x=.4f;app.tuning.aim_deg=2; // repeatable pocket strike, not a center-hit shortcut
     for(int i=0;i<12;i++){
@@ -218,5 +220,22 @@ int test_collection_transfer(void){
     app_command(ack);if(collection_total()!=1)return 7;
     p.sequence++;deliver(&p,600000);if(app.collection_review)return 8; // late duplicate never resurrects review
     app_command("BACK");if(app.collecting||app.view!=SETTINGS_VIEW||memcmp(&saved,&app.game,sizeof(saved)))return 9;
+    return 0;
+}
+
+int test_remote_multiplayer(void){
+    memset(&app,0,sizeof(app));app.tuning=bowl_defaults();
+    remote_connected=false;remote_session=0;remote_send_at=0;remote_press=false;
+    WirePacket p={0};p.session=77;p.sequence=1;p.state=READY;p.healthy=p.calibrated=1;p.joy_x=p.joy_y=2048;
+    deliver(&p,100000);p.target=123;p.request=remote_request;p.sequence++;deliver(&p,120000);
+    app_command("2");app_command("2");app_command("");
+    if(app.view!=BASKETBALL_VIEW||game_players(&app)->count!=2)return 1;
+    app_command("THROW");p.request=remote_request;p.state=PLAYING;p.shot.power=.5f;p.sequence++;deliver(&p,140000);
+    if(app.basketball.attempts!=1||game_players(&app)->current!=0)return 2;
+    mock_time=app.animation_start+(uint64_t)(app.toss.duration*1e6f)+10000;game_update_turn();
+    if(game_players(&app)->current!=1||app.basketball.attempts)return 3;
+    p.sequence++;deliver(&p,mock_time+20000);
+    if(app.basketball.attempts||game_players(&app)->current!=1)return 4;
+    if(app.multiplayer[1].toss[0].score!=2)return 5;
     return 0;
 }

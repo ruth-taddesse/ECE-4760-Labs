@@ -140,6 +140,17 @@ unsigned char *test_ui(int view,int state,unsigned selection,float seconds){
     app.sensor_ok=state!=SENSOR_ERROR;app.is_calibrated=state!=NEED_CAL&&state!=CALIBRATING;app.wireless_connected=selection!=20;app.tuning=bowl_defaults();app.countdown=3;app.phase=selection;
     if(toss_view(app.view)){toss_game_reset(&app.basketball);toss_game_reset(&app.cup_pong);}
     if(view==BOWLING_TUNING_VIEW&&selection>=3&&selection<20){app.collecting=true;app.collection_requested=3;}
+    if(view==PLAYER_SETUP_VIEW){app.selected_game=BOWLING_VIEW;app.player_choice=selection?selection:1;}
+    if(view==RESULTS_VIEW){
+        app.selected_game=BOWLING_VIEW;MultiplayerGame *m=&app.multiplayer[0];m->count=5;m->initialized=m->finished=true;
+        for(unsigned i=0;i<5;i++)m->bowling[i].total=i==2?180:120+i*5;
+    }
+    if(selection==15&&game_view(view)){
+        app.selected_game=view;game_start_players(5);
+        for(unsigned i=0;i<5;i++){
+            app.multiplayer[view==BOWLING_VIEW?0:view==BASKETBALL_VIEW?1:2].bowling[i].total=100+i;
+        }
+    }
     if(state==PLAYING){
         app.has_shot=true;app.shot.power=.5f;app.shot.hook=.35f;
         if(toss_view(app.view)){
@@ -295,7 +306,7 @@ int test_toss_flow(void){
     memset(&app,0,sizeof(app));app.tuning=bowl_defaults();bowl_game_reset(&app.game);
     BowlGame bowling=app.game;healthy=calibrated=calibration_ok=true;
     mock_time=1000000;mock_adc=mock_y=2048;mock_sw=true;button_raw=button_stable=false;
-    app_command("2");if(app.view!=BASKETBALL_VIEW||!app.basketball.initialized)return 1;
+    app_command("2");if(app.view==PLAYER_SETUP_VIEW)app_command("");if(app.view!=BASKETBALL_VIEW||!app.basketball.initialized)return 1;
     app_command("CAL");if(app.view!=BASKETBALL_VIEW||app.state!=READY)return 2;
     app_command("");if(app.state!=RECORDING)return 3;
     app.has_shot=true;app.shot=(BowlThrow){.power=.5f};game_finish_throw();
@@ -305,7 +316,7 @@ int test_toss_flow(void){
     if(app.basketball.aim_x!=0)return 6; // no aim edits during flight
     mock_time=app.animation_start+(uint64_t)(app.toss.duration*1e6f)+1000;
     update_joystick(mock_time);if(app.basketball.aim_x<=0)return 7;
-    app_command("MENU");app_command("3");
+    app_command("MENU");app_command("3");if(app.view==PLAYER_SETUP_VIEW)app_command("");
     if(app.view!=CUP_PONG_VIEW||app.has_shot||app.cup_pong.cups!=1023)return 8;
     app_command("CAL");if(app.view!=CUP_PONG_VIEW)return 9;
     app_command("THROW");if(app.state!=RECORDING)return 10;
@@ -315,7 +326,7 @@ int test_toss_flow(void){
     mock_time=app.animation_start+(uint64_t)(app.toss.duration*1e6f)+1000;
     app_command("SETTINGS");app_command("BACK");
     if(app.view!=CUP_PONG_VIEW||app.cup_pong.cups!=cups)return 12;
-    app_command("MENU");app_command("2");
+    app_command("MENU");app_command("2");if(app.view==PLAYER_SETUP_VIEW)app_command("");
     if(app.basketball.score!=2||app.has_shot)return 13;
     app_command("NEWGAME");if(app.view!=BASKETBALL_VIEW||app.basketball.attempts)return 14;
     for(unsigned i=0;i<10;i++){
@@ -330,14 +341,14 @@ int test_toss_flow(void){
 }
 int test_navigation(void){
     memset(&app,0,sizeof(app));app.tuning=bowl_defaults();healthy=true;calibrated=false;
-    app_command("2");if(app.view!=BASKETBALL_VIEW)return 1;
+    app_command("2");if(app.view==PLAYER_SETUP_VIEW)app_command("");if(app.view!=BASKETBALL_VIEW)return 1;
     app_command("MENU");app_command("w");if(app.menu_index!=0)return 2;
-    app_command("");if(app.view!=BOWLING_VIEW||app.state!=NEED_CAL)return 3;
+    app_command("");if(app.view!=PLAYER_SETUP_VIEW)return 3;app_command("");if(app.view!=BOWLING_VIEW||app.state!=NEED_CAL)return 3;
     calibration_ok=false;app_command("CAL");if(app.state!=NEED_CAL||app.is_calibrated)return 4;
     calibration_ok=true;app_command("cal");if(app.state!=READY||!app.is_calibrated)return 5;
     app_command("throw");if(app.state!=RECORDING)return 6;
     app_command("menu");if(app.view!=HOME_VIEW||app.state!=READY)return 7;
-    app_command("1");app_command("settings");app_command("set AIM_DEG 2");
+    app_command("1");if(app.view==PLAYER_SETUP_VIEW)app_command("");app_command("settings");app_command("set AIM_DEG 2");
     if(app.view!=SETTINGS_VIEW||app.tuning.aim_deg!=2)return 8;
     app_command("BACK");if(app.view!=BOWLING_VIEW)return 9;
     app_command("THROW");app_command("QUIT");if(app.view!=QUIT_VIEW||app.state!=READY)return 10;
@@ -371,12 +382,13 @@ int test_joystick_menu(void){
 int test_match_flow(void){
     memset(&app,0,sizeof(app));bowl_game_reset(&app.game);
     app.tuning=bowl_defaults();app.view=BOWLING_VIEW;healthy=calibrated=true;
+    app.selected_game=BOWLING_VIEW;game_start_players(1);
     mock_time=1000000;app.shot.power=.5f;app.has_shot=true;bowling_finish_throw();
     BowlGame saved=app.game;BowlPath path=app.path;
     app_command("REPLAY");app_command("SET aim_deg 3");
     if(memcmp(&saved,&app.game,sizeof(saved))||memcmp(&path,&app.path,sizeof(path)))return 1;
     app_command("THROW");if(app.state!=PLAYING)return 2;
-    app_command("MENU");app_command("1");if(memcmp(&saved,&app.game,sizeof(saved)))return 3;
+    app_command("MENU");app_command("1");if(app.view==PLAYER_SETUP_VIEW)app_command("");if(memcmp(&saved,&app.game,sizeof(saved)))return 3;
     mock_time=app.animation_start+(uint64_t)(app.path.duration*1000000)+1000;
     app_command("THROW");if(app.state!=RECORDING)return 4;
     app_command("STOP");if(memcmp(&saved,&app.game,sizeof(saved)))return 5;
@@ -463,4 +475,92 @@ int test_controller_orientation(void){
     BowlThrow a,b;
     if(!bowl_classify(&original,&a)||!bowl_classify(&rotated,&b))return 2;
     return memcmp(&a,&b,sizeof(a))?3:0;
+}
+
+static void finish_multiplayer_playback(void){
+    mock_time=app.animation_start+(uint64_t)(game_duration(&app)*1000000)+10000;
+    game_update_turn();
+}
+int test_multiplayer(void){
+    for(unsigned count=1;count<=5;count++)for(int kind=0;kind<3;kind++){
+        memset(&app,0,sizeof(app));app.tuning=bowl_defaults();healthy=calibrated=true;
+        AppView view=kind==0?BOWLING_VIEW:kind==1?BASKETBALL_VIEW:CUP_PONG_VIEW;
+        game_choose_players(view);if(app.view!=PLAYER_SETUP_VIEW)return 1;
+        game_start_players(count);if(game_players(&app)->count!=count)return 2;
+        for(unsigned player=0;player<count;player++){
+            if(game_players(&app)->current!=player)return 3;
+            if(kind==0){
+                // Two rolls belong to the same player/frame; a miss consumes a roll.
+                app.shot=(BowlThrow){.power=.5f};app.tuning.start_x=.7f;app.tuning.aim_deg=10;
+                app.has_shot=true;game_finish_throw();
+                if(app.game.ball!=1||app.turn_pending)return 4;
+                finish_multiplayer_playback();if(game_players(&app)->current!=player)return 5;
+                app.has_shot=true;game_finish_throw();if(!app.turn_pending)return 6;
+            }else{
+                app.shot=(BowlThrow){.power=.5f};app.has_shot=true;game_finish_throw();
+                if(!app.turn_pending)return 7;
+            }
+            unsigned before=game_players(&app)->current;game_update_turn();
+            if(game_players(&app)->current!=before)return 8; // no early player change
+            finish_multiplayer_playback();
+        }
+        if(game_players(&app)->current!=0)return 9;
+        const MultiplayerGame *m=game_players(&app);
+        for(unsigned i=0;i<count;i++){
+            if(kind==0){if(m->bowling[i].frame!=1||m->bowling[i].ball)return 10;}
+            else if(m->toss[i].attempts!=1)return 11;
+        }
+        app_command("MENU");game_choose_players(view);game_start_players(count);
+        m=game_players(&app);if(kind==0?m->bowling[0].frame!=1:m->toss[0].attempts!=1)return 12;
+        game_reset();m=game_players(&app);
+        for(unsigned i=0;i<count;i++)if(kind==0?m->bowling[i].frame!=0:m->toss[i].attempts!=0)return 13;
+        // Finish all but the final player and verify completed players are skipped.
+        MultiplayerGame *mutable=&app.multiplayer[kind];
+        for(unsigned i=0;i<count;i++){
+            if(kind==0)mutable->bowling[i].over=true;else mutable->toss[i].over=true;
+        }
+        if(kind==0)app.game.over=true;else if(kind==1)app.basketball.over=true;else app.cup_pong.over=true;
+        app.has_shot=false;app.turn_pending=true;game_update_turn();
+        if(app.view!=RESULTS_VIEW||!mutable->finished)return 14;
+        game_reset();if(app.view!=view||game_players(&app)->finished)return 15;
+    }
+    return 0;
+}
+int test_multiplayer_bowling_tenth(void){
+    memset(&app,0,sizeof(app));app.tuning=bowl_defaults();healthy=calibrated=true;
+    game_choose_players(BOWLING_VIEW);game_start_players(2);
+    for(unsigned i=0;i<18;i++)bowl_game_record(&app.game,0);
+    game_store_player();
+    // Pocket strike + fill balls: all three belong to player 1.
+    app.tuning.start_x=.4f;app.tuning.aim_deg=2;
+    for(unsigned i=0;i<3;i++){
+        app.shot=(BowlThrow){.power=.5f,.hook=-.9f};app.has_shot=true;game_finish_throw();
+        if(i<2&&app.turn_pending)return 1;
+        finish_multiplayer_playback();
+        if(game_players(&app)->current!=(i==2?1u:0u))return 2;
+    }
+    if(!app.multiplayer[0].bowling[0].over||app.game.frame)return 3;
+    return 0;
+}
+
+int test_multiplayer_complete_matches(void){
+    for(int kind=0;kind<3;kind++){
+        memset(&app,0,sizeof(app));app.tuning=bowl_defaults();healthy=calibrated=true;
+        AppView view=kind==0?BOWLING_VIEW:kind==1?BASKETBALL_VIEW:CUP_PONG_VIEW;
+        game_choose_players(view);game_start_players(5);
+        unsigned turns=0;
+        while(app.view!=RESULTS_VIEW&&turns<110){
+            app.shot=(BowlThrow){.power=0};app.has_shot=true;
+            if(kind==0){app.tuning.start_x=.7f;app.tuning.aim_deg=10;}
+            game_finish_throw();finish_multiplayer_playback();turns++;
+        }
+        if(app.view!=RESULTS_VIEW)return 1;
+        const MultiplayerGame *m=game_players(&app);
+        for(unsigned i=0;i<5;i++){
+            if(kind==0){if(!m->bowling[i].over||m->bowling[i].total)return 2;}
+            else if(!m->toss[i].over||m->toss[i].attempts!=(kind==1?10u:20u))return 3;
+        }
+        if(turns!=(kind==1?50u:100u))return 4;
+    }
+    return 0;
 }

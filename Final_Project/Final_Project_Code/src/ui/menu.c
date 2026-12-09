@@ -56,6 +56,18 @@ void draw_quit(const AppState *d){
     menu_footer();
 }
 bool menu_handle_command(const char *line){
+    if(app.view==PLAYER_SETUP_VIEW){
+        if(!strcmp(line,"W")||!strcmp(line,"S")){
+            mutex_enter_blocking(&app_lock);app.player_choice=1+(app.player_choice-1+(!strcmp(line,"W")?4:1))%5;mutex_exit(&app_lock);return true;
+        }
+        if(strlen(line)==1&&line[0]>='1'&&line[0]<='5'){
+            mutex_enter_blocking(&app_lock);app.player_choice=line[0]-'0';mutex_exit(&app_lock);return true;
+        }
+        if(!line[0]||!strcmp(line,"START")){
+            mutex_enter_blocking(&app_lock);game_start_players(app.player_choice);mutex_exit(&app_lock);puts("OK,players started");return true;
+        }
+    }
+    if(app.view==RESULTS_VIEW&&(!line[0]||!strcmp(line,"THROW"))){app_command("NEWGAME");return true;}
     if(app.view==HOME_VIEW){
         if(!strcmp(line,"W")||!strcmp(line,"S")){
             mutex_enter_blocking(&app_lock);app.menu_index=(app.menu_index+(!strcmp(line,"W")?4:1))%5;mutex_exit(&app_lock);
@@ -66,9 +78,9 @@ bool menu_handle_command(const char *line){
             mutex_enter_blocking(&app_lock);
             app.menu_index=(unsigned)choice;
             if(choice==0){
-                game_enter(BOWLING_VIEW);
+                game_choose_players(BOWLING_VIEW);
             }else if(choice<3){
-                game_enter(choice==1?BASKETBALL_VIEW:CUP_PONG_VIEW);
+                game_choose_players(choice==1?BASKETBALL_VIEW:CUP_PONG_VIEW);
             }else if(choice==3){
                 app.return_view=HOME_VIEW;app.view=SETTINGS_VIEW;
             }
@@ -79,4 +91,28 @@ bool menu_handle_command(const char *line){
         mutex_enter_blocking(&app_lock);app.view=HOME_VIEW;mutex_exit(&app_lock);puts("OK,menu");return true;
     }
     return false;
+}
+
+void draw_player_setup(const AppState *d){
+    clearLowFrame(0,WHITE);ui_title(24,24,BLUE,"PLAYERS");
+    const char *name=d->selected_game==BOWLING_VIEW?"BOWLING":d->selected_game==BASKETBALL_VIEW?"BASKETBALL":"CUP PONG";
+    ui_label(26,70,BLUE,name);ui_label(26,100,BLACK,"Choose 1 to 5 players / one shared controller");
+    for(unsigned i=1;i<=5;i++){
+        char title[20];snprintf(title,sizeof(title),"%u PLAYER%s",i,i==1?"":"S");
+        ui_button(24,126+(i-1)*52,592,44,title,"",d->player_choice==i);
+    }
+    ui_label(26,406,BLUE,"Joystick: choose / click RED: start / hold: back");
+    ui_label(26,427,BLACK,"Same count resumes progress. NEWGAME resets all players.");
+}
+void draw_multiplayer_results(const AppState *d){
+    clearLowFrame(0,WHITE);ui_title(24,24,BLUE,"RESULTS");
+    const MultiplayerGame *m=game_players(d);unsigned best=0;
+    for(unsigned i=0;i<m->count;i++){unsigned score=d->selected_game==BOWLING_VIEW?m->bowling[i].total:m->toss[i].score;if(score>best)best=score;}
+    for(unsigned i=0;i<m->count;i++){
+        unsigned score=d->selected_game==BOWLING_VIEW?m->bowling[i].total:m->toss[i].score;
+        char line[64];snprintf(line,sizeof(line),"Player %u    %u    %s",i+1,score,score==best?"WINNER":"");
+        ui_label(40,120+i*48,score==best?BLUE:BLACK,line);
+    }
+    ui_label(26,402,BLUE,"Tied highest scores share the win.");
+    ui_label(26,428,BLACK,"Click RED: play again / hold RED: main menu");
 }

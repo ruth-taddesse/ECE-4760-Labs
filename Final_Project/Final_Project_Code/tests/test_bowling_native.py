@@ -70,6 +70,12 @@ def simulate(shot,tuning=None,seed=42):
     return result
 
 class BowlingTests(unittest.TestCase):
+    def test_five_player_complete_matches(self):
+        self.assertEqual(lib.test_multiplayer_complete_matches(),0)
+    def test_multiplayer_all_games_and_counts(self):
+        self.assertEqual(lib.test_multiplayer(),0)
+    def test_multiplayer_bowling_tenth_frame(self):
+        self.assertEqual(lib.test_multiplayer_bowling_tenth(),0)
     def test_tuning_result_redraws_only_on_changes(self):
         lib.test_render_redraws.argtypes=[C.c_int,C.c_bool]
         lib.test_render_redraws.restype=C.c_uint

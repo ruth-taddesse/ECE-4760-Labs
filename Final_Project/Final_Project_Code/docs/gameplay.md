@@ -287,3 +287,27 @@ have a different duration distribution. Collect a new session using the same
 holding style to improve recognition. New CSVs use capture_mode=red_button_hold
 and label every captured row motion. Choose a new --output directory to avoid
 mixing acquisition styles within a session. Existing files remain unchanged.
+
+## Multiplayer (one shared wireless controller)
+
+Choose Bowling, Basketball, or Cup Pong from the main menu. A player-count screen
+appears before the game. Move the joystick to choose 1-5 players; click red to
+start. Players are named Player 1 through Player 5. USB: choose the game with
+1/2/3, then send a player count 1-5, then Enter or START. Hold red on the count
+screen to return to the menu.
+
+Bowling passes the controller after each full frame (strike or two rolls), with
+all tenth-frame bonus balls retained by the same player. Basketball and cup pong
+alternate after each valid throw. Each player has separate scores and progress;
+cup pong gives each player their own ten-cup rack and twenty throws. Players who
+finish are skipped. Invalid captures consume no turn. The player changes only
+after playback, so the outgoing result remains visible. Footer shows the active
+Player and each participant's score. At match end a results screen shows every
+player and highlights all tied highest scorers. Click red to start a new match
+with the same player count. NEWGAME resets all participants in the current game.
+
+Menu/settings/reconnect preserve accepted progress. Re-selecting a game and the
+same player count resumes it; selecting a different count starts a fresh match
+for that game. Each of the three games keeps its own match in RAM. Reboot clears
+matches. Tuning and sample collection do not participate in multiplayer scoring.
+Only SPORTS_GROUND.uf2 needs updating for multiplayer; controller protocol stays v3.

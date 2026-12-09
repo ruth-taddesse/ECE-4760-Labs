@@ -24,12 +24,14 @@ static float joystick_axis(unsigned channel){
     return source_axis(channel)-JOY_CENTER;
 }
 void app_update_input(uint64_t now) {
+    game_update_turn();
     if(now-joystick_last<10000)return;
     float dt=fminf((now-joystick_last)*1e-6f,0.02f);
     joystick_last=now;
     if(!source_connected())return;
     bool select=source_take_select();
     if(select){
+        if(app.view==PLAYER_SETUP_VIEW||app.view==RESULTS_VIEW){app_command("");return;}
         if(app.view==BOWLING_TUNING_VIEW&&app.collecting){collection_select();return;}
         if(app.view==BOWLING_TUNING_VIEW&&app.tuning_index==7){app_command("COLLECT");return;}
         if(game_view(app.view)){
@@ -40,6 +42,16 @@ void app_update_input(uint64_t now) {
         }
         if(app.view==HOME_VIEW||(app.view==BASKETBALL_VIEW||app.view==CUP_PONG_VIEW)||app.view==QUIT_VIEW){app_command("");return;}
         if(app.view==SETTINGS_VIEW){app_command("");return;}
+    }
+    if(app.view==PLAYER_SETUP_VIEW){
+        float x=JOY_DIRECTION*joystick_axis(0),y=JOY_Y_DIRECTION*joystick_axis(1);
+        int direction=fmaxf(fabsf(x),fabsf(y))>900?(fabsf(y)>fabsf(x)?(y>0?1:-1):(x>0?1:-1)):0;
+        if(!direction){menu_direction=0;return;}
+        if(direction!=menu_direction||now>=menu_repeat){
+            menu_repeat=now+(direction!=menu_direction?400000:180000);menu_direction=direction;
+            mutex_enter_blocking(&app_lock);app.player_choice=1+(app.player_choice-1+(direction>0?1:4))%5;mutex_exit(&app_lock);
+        }
+        return;
     }
     if(app.view==SETTINGS_VIEW||app.view==BOWLING_TUNING_VIEW){
         float x=JOY_DIRECTION*joystick_axis(0),y=JOY_Y_DIRECTION*joystick_axis(1);

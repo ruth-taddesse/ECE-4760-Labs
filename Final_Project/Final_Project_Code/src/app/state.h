@@ -7,12 +7,23 @@
 #include "common/control.h"
 
 typedef enum {
-    HOME_VIEW, BOWLING_VIEW, SETTINGS_VIEW, BASKETBALL_VIEW, CUP_PONG_VIEW, QUIT_VIEW, BOWLING_TUNING_VIEW
+    HOME_VIEW, BOWLING_VIEW, SETTINGS_VIEW, BASKETBALL_VIEW, CUP_PONG_VIEW, QUIT_VIEW, BOWLING_TUNING_VIEW, PLAYER_SETUP_VIEW, RESULTS_VIEW
 } AppView;
+#define MAX_PLAYERS 5
+typedef struct {
+    unsigned count,current;
+    bool initialized,finished;
+    BowlGame bowling[MAX_PLAYERS];
+    TossGame toss[MAX_PLAYERS];
+} MultiplayerGame;
 typedef struct AppState {
     int state;
     AppView view,return_view;
     unsigned menu_index, settings_index, tuning_index;
+    AppView selected_game;
+    unsigned player_choice;
+    bool turn_pending;
+    MultiplayerGame multiplayer[3];
     unsigned countdown,phase,errors,missed,rail,samples;
     bool sensor_ok,is_calibrated,wireless_connected;
     bool has_shot;

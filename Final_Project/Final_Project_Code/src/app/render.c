@@ -8,6 +8,7 @@
 #include "ui/draw.h"
 #include "pico/stdlib.h"
 #include <string.h>
+#include <stdio.h>
 
 static AppState screen;
 
@@ -22,6 +23,8 @@ static const char *footer_hint(const AppState *d){
                 "Wi-Fi linked / Follow capture cues / UP + RED: menu";
     }
     switch(d->view){
+        case PLAYER_SETUP_VIEW:return "Joystick: player count / RED: start / hold: back";
+        case RESULTS_VIEW:return "RED: new match / hold: main menu";
         case HOME_VIEW:return "Wi-Fi linked / Joystick: choose / RED: select";
         case SETTINGS_VIEW:return "Wi-Fi linked / UP/DOWN: choose / RED: select / hold: menu";
         case BASKETBALL_VIEW:case CUP_PONG_VIEW:
@@ -69,6 +72,8 @@ void app_render_loop(void){
             continue;
         }
         switch(screen.view){
+            case PLAYER_SETUP_VIEW: draw_player_setup(&screen);break;
+            case RESULTS_VIEW: draw_multiplayer_results(&screen);break;
             case HOME_VIEW: draw_menu(&screen); break;
             case BOWLING_TUNING_VIEW: draw_bowling_tuning(&screen); break;
             case SETTINGS_VIEW: draw_settings(&screen); break;
@@ -78,6 +83,16 @@ void app_render_loop(void){
             case QUIT_VIEW: draw_quit(&screen); break;
         }
         fillRect(0,460,640,20,WHITE);
-        ui_label(14,462,screen.wireless_connected?BLUE:RED,footer_hint(&screen));
+        if(game_view(screen.view)&&screen.view!=BOWLING_TUNING_VIEW){
+            const MultiplayerGame *m=game_players(&screen);
+            if(m->initialized){
+                char text[96];unsigned player=m->current;
+                snprintf(text,sizeof(text),"Player %u of %u / %s",player+1,m->count,!screen.wireless_connected?"OFFLINE":screen.turn_pending?"Finishing turn":"YOUR TURN");ui_label(14,462,BLUE,text);
+                for(unsigned i=0;i<m->count;i++){
+                    unsigned score=screen.view==BOWLING_VIEW?m->bowling[i].total:m->toss[i].score;
+                    snprintf(text,sizeof(text),"P%u:%u",i+1,score);ui_label(330+i*60,462,i==player?BLUE:BLACK,text);
+                }
+            }else ui_label(14,462,screen.wireless_connected?BLUE:RED,footer_hint(&screen));
+        }else ui_label(14,462,screen.wireless_connected?BLUE:RED,footer_hint(&screen));
     }
 }
