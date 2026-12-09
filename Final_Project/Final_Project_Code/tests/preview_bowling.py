@@ -57,6 +57,7 @@ SCENES = [
     ('43_cup_pong_out_of_throws', 4, 5, 11, 20),
     ('44_cup_pong_sensor_error', 4, 7, 0, 0),
     ('45_basketball_offline', 3, 0, 20, 0),
+    ('46_bowling_pins_settling', 1, 5, 0, 4.0),
 ]
 
 
@@ -91,7 +92,7 @@ def main():
                (255 if i & 8 else 0, (i & 3) * 85, 255 if i & 4 else 0)]
     lib.test_match_ui.argtypes=[C.c_int]
     lib.test_match_ui.restype=C.POINTER(C.c_ubyte)
-    match_scenes=['16_second_roll','17_tenth_bonus','18_game_over']
+    match_scenes=['16_second_roll','17_tenth_bonus','18_game_over','47_seven_ten_split']
     all_scenes=SCENES+[(name,-1,i,0,0) for i,name in enumerate(match_scenes)]
     height=((len(all_scenes)+2)//3)*504
     sheet = Image.new('RGB', (1920, height), '#151c22')

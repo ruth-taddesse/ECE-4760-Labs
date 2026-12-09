@@ -15,6 +15,7 @@
 #include "games/session.h"
 #include "games/basketball/view.h"
 #include "games/cup_pong/view.h"
+#include "ui/draw.h"
 #include "drivers/imu/imu.h"
 #include "pico/stdlib.h"
 #include "pico/stdio_usb.h"
@@ -163,6 +164,40 @@ int test_animation_matches_full_frame(void){
     int result=memcmp(expected,pixels,sizeof(pixels))!=0;
     free(expected);return result;
 }
+static bool overview_matches(unsigned standing){
+    const int x[10]={538,525,551,512,538,564,499,525,551,577};
+    const int y[10]={250,226,226,202,202,202,178,178,178,178};
+    for(unsigned i=0;i<10;i++){
+        // Standing pins have a red center in a white body; fallen pins leave
+        // only a small black rack spot on the wood.
+        unsigned char expected=standing&(1u<<i)?RED:BLACK;
+        if(pixels[y[i]*640+x[i]]!=expected)return false;
+        if((standing&(1u<<i))&&pixels[y[i]*640+x[i]+4]!=WHITE)return false;
+    }
+    return true;
+}
+int test_pin_overview_playback(void){
+    memset(&app,0,sizeof(app));bowl_game_reset(&app.game);app.before_roll=app.game;
+    app.view=BOWLING_VIEW;app.state=PLAYING;app.has_shot=true;app.tuning=bowl_defaults();
+    app.path.standing=BOWL_FULL_RACK;app.path.count=1;app.path.duration=2;app.path.pin_frames=2;
+    app.path.pins[0].t=1;app.path.pins[0].down=1;
+    app.path.pins[1].t=2;app.path.pins[1].down=1|(1u<<6)|(1u<<9);
+    for(unsigned f=0;f<2;f++)for(int i=0;i<10;i++)
+        bowl_pin(i,&app.path.pins[f].x[i],&app.path.pins[f].y[i]);
+    bounds_errors=0;
+    mock_time=500000;draw_bowling(&app);
+    if(!overview_matches(BOWL_FULL_RACK))return 1; // never reveal future hits
+    mock_time=1500000;draw_bowling_animation(&app);
+    if(!overview_matches(BOWL_FULL_RACK&~1u))return 2;
+    mock_time=3000000;draw_bowling(&app);
+    if(!overview_matches(BOWL_FULL_RACK&~app.path.pins[1].down))return 3; // hold result, not next rack
+    app.has_shot=false;app.game.standing=(1u<<6)|(1u<<9);draw_bowling(&app);
+    if(!overview_matches(app.game.standing))return 4; // second-roll split
+    app.has_shot=true;app.path.pin_frames=0;app.path.standing=app.game.standing;
+    app.game.standing=BOWL_FULL_RACK;draw_bowling(&app);
+    if(!overview_matches((1u<<6)|(1u<<9)))return 5; // missed sparse rack
+    return bounds_errors?6:0;
+}
 int test_toss_animation_matches_full_frame(void){
     unsigned char *expected=malloc(sizeof(pixels));if(!expected)return 1;
     for(int view=BASKETBALL_VIEW;view<=CUP_PONG_VIEW;view++){
@@ -300,6 +335,7 @@ unsigned char *test_match_ui(int scenario){
     memset(&app,0,sizeof(app));bowl_game_reset(&app.game);
     app.tuning=bowl_defaults();app.view=BOWLING_VIEW;app.state=READY;app.sensor_ok=app.is_calibrated=app.wireless_connected=true;
     if(scenario==0)bowl_game_record(&app.game,0xfu);
+    else if(scenario==3)bowl_game_record(&app.game,BOWL_FULL_RACK&~((1u<<6)|(1u<<9)));
     else{
         for(int i=0;i<(scenario==2?12:10);i++)bowl_game_record(&app.game,BOWL_FULL_RACK);
         if(scenario==1)bowl_game_record(&app.game,0x7fu);

@@ -32,6 +32,12 @@ The scorecard uses X, /, and -; `--` means a bonus is unresolved. The total incl
 only resolved frames. A second roll keeps the standing pin identities, at their
 rack positions. Fallen pins are cleared before that roll.
 
+The top-down wooden pin deck beside the lane shows white standing pins with red
+centers. Its boards and gutters match the main alley. Fallen pins disappear,
+leaving small black spots and a down/remaining
+count underneath. It follows knockdowns during playback and holds the final
+result until you set up the next throw, even when scoring has reset the next rack.
+
 `NEWGAME` clears the match and cancels capture. At game over, SW/Enter starts a
 new game; another press starts the next throw. `SCORE` prints the scorecard.
 `REPLAY` replays the stored result without scoring it again. Menu, settings,

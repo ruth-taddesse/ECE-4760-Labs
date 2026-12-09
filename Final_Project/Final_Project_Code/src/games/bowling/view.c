@@ -37,6 +37,35 @@ const char *bowling_path_result(const BowlPath *p){
     if(p->pin<0&&p->gutter)return "GUTTER / missed the rack";
     return p->stopped?"BALL STOPPED":"MISSED PINS";
 }
+static void draw_pin_overview(unsigned standing){
+    char text[32];
+    fillRect(466,154,144,136,WHITE);
+    // Use the alley's orange boards, lengthwise seams, white edges and gutters.
+    fillRect(466,154,144,112,DARK_BLUE);
+    const int left=472,right=603;
+    fillRect(left,154,right-left+1,112,ORANGE);
+    for(int board=0;board<=16;board++){
+        int x=left+board*(right-left)/16;
+        drawVLine(x,154,112,DARK_ORANGE);
+    }
+    drawVLine(left,154,112,WHITE);drawVLine(right,154,112,WHITE);
+    drawRect(466,154,144,136,DARK_BLUE);
+    for(int i=0;i<BOWL_PIN_COUNT;i++){
+        float x,y;bowl_pin(i,&x,&y);
+        int px=538+(int)lroundf(x*26/.55f);
+        int py=250-(int)lroundf((y-BOWL_HEAD_PIN_Y)*24/.476314f);
+        if(standing&(1u<<i)){
+            ui_fill_circle(px+2,py+2,10,DARK_ORANGE);
+            ui_fill_circle(px,py,10,WHITE);
+            ui_fill_circle(px,py,3,RED);
+        }else{
+            ui_fill_circle(px,py,2,BLACK);
+        }
+    }
+    unsigned up=(unsigned)__builtin_popcount(standing&BOWL_FULL_RACK);
+    int length=snprintf(text,sizeof(text),"%u down / %u remaining",BOWL_PIN_COUNT-up,up);
+    ui_label(538-length*3,274,BLACK,text);
+}
 static void draw_bowling_frame(const AppState *d,bool scene_only){
     char text[100];
     float elapsed=(float)(time_us_64()-d->animation_start)/1000000.0f;
@@ -149,6 +178,10 @@ static void draw_bowling_frame(const AppState *d,bool scene_only){
     int bx=sx(x,y),by=sy(y)-r;
     ui_fill_circle(bx,by,r,BLUE);
     ui_fill_circle(bx-(int)lroundf(r*DISPLAY_X_CORRECTION/3),by-r/3,r/5,CYAN);
+    unsigned rack=d->has_shot?d->path.standing:d->game.standing;
+    // Use the current animation frame, never the already-scored next rack.
+    // This also preserves the final leave/strike until the next throw is set up.
+    draw_pin_overview(rack&~(pin_frame?pin_frame->down:0u));
     if(scene_only)return;
     if(complete){
         fillRect(190,106,330,17,WHITE);

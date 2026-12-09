@@ -84,6 +84,9 @@ class BowlingTests(unittest.TestCase):
     def test_bowling_animation_matches_full_redraw(self):
         self.assertEqual(lib.test_animation_matches_full_frame(),0)
 
+    def test_pin_overview_tracks_playback_and_preserves_leave(self):
+        self.assertEqual(lib.test_pin_overview_playback(),0)
+
     def test_result_prioritizes_pins_over_late_gutter(self):
         lib.bowling_path_result.argtypes=[C.POINTER(PathResult)]
         lib.bowling_path_result.restype=C.c_char_p
