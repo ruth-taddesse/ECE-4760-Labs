@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Pico Sports: a motion-controlled arcade built with two Raspberry Pi Pico W boards, an MPU6050, and VGA. ECE 4760 final project report draft.">
+  <title>Pico Sports — Final Project Report</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="report.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#introduction">Skip to report</a>
+  <main id="home" class="wrap">
+    <header class="project-header">
+      <p class="course">ECE 4760 · Cornell University</p>
+      <h1>PICO SPORTS</h1>
+      <p class="tagline">because ECEs can have fun too!</p>
+      <p>Motion-controlled bowling, basketball, and cup pong on two Pico W boards.</p>
+      <p class="authors">Kaelem Bent (kab472) & Ruth Taddesse (ryt5) · Fall 2026</p>
+    </header>
+    <section id="games" class="games" aria-labelledby="games-title">
+      <h2 id="games-title">The games</h2>
+      <div class="game-grid">
+        <figure><img src="bowling.png" alt="Bowling preview: a blue ball rolling down the lane." width="854" height="480"><figcaption><strong>Bowling</strong> · 10 frames</figcaption></figure>
+        <figure><img src="basketball.png" alt="Basketball preview: a ball in flight toward the hoop." width="854" height="480"><figcaption><strong>Basketball</strong> · 10 shots</figcaption></figure>
+        <figure><img src="cup_pong.png" alt="Cup pong preview: a ball in flight toward the cup rack." width="854" height="480"><figcaption><strong>Cup pong</strong> · 10 cups, 20 throws</figcaption></figure>
+      </div>
+      <p class="caption">Desktop previews rendered by the game firmware. Hardware photos and demo video to add.</p>
+    </section>
+    <div class="report-layout">
+      <aside class="contents"><h2>Contents</h2><nav aria-label="Report sections"><a href="#introduction">Introduction</a><a href="#design">High-level design</a><a href="#software">Program design</a><a href="#hardware">Hardware design</a><a href="#results">Results</a><a href="#conclusions">Conclusions</a><a href="#permissions">Appendix A · Permissions</a><a href="#appendices">Additional appendices</a><a href="#references">References</a></nav><a class="course-link" href="https://vanhunteradams.com/Pico/CourseMaterials/Final_Project.html">Course requirements</a></aside>
+      <div class="report-body">
+        <!-- INTRODUCTION: summarize the final project and add team-approved motivation. -->
+        <section id="introduction" class="report-section">
+          <h2>Introduction</h2>
+          <p class="lead">Pico Sports turns handheld motion into a three-game VGA sports arcade using two wirelessly connected Pico W boards.</p>
+          <ul><li><strong>What we built:</strong> bowling, basketball, and cup pong, sharing an MPU6050/joystick controller and a VGA ground station.</li>
+            <li><strong>How you play:</strong> navigate with the joystick, calibrate while still, then hold the red button during a throw and release to finish capture.</li>
+            <li><strong>Why we built it:</strong> <mark>ADD</mark> the team’s motivation, inspiration, and intended player experience.</li>
+            <li><strong>Project scope:</strong> explain the division between embedded sensing, wireless communication, gesture interpretation, simulation, graphics, and sound.</li></ul>
+          <p class="draft-note"><mark>ADD</mark> Final demonstration video and a photograph of the complete setup.</p>
+        </section>
+        <!-- HIGH-LEVEL DESIGN: rationale, math, architecture, tradeoffs, relevant IP. -->
+        <section id="design" class="report-section">
+          <h2>High-level design</h2>
+          <figure class="system-figure"><div class="system-flow"><div class="system-node"><strong>Sense</strong><span>MPU6050 + joystick<br>Red capture button</span></div><div class="system-node"><strong>Send</strong><span>Handheld Pico W<br>Wi-Fi / UDP</span></div><div class="system-node"><strong>Simulate</strong><span>Ground Pico W<br>Game state + physics</span></div><div class="system-node"><strong>Play</strong><span>VGA display<br>SPI DAC audio</span></div></div><figcaption>Conceptual data flow. Ground-station commands return to the handheld for calibration and capture control.</figcaption></figure>
+          <ul><li><strong>Rationale and sources:</strong> describe the sports-game inspiration and cite any prior projects, course examples, or interfaces that informed the design.</li>
+            <li><strong>Logical structure:</strong> handheld sensing/capture communicates with the ground station, which manages menus, player sessions, simulations, VGA rendering, and audio.</li>
+            <li><strong>Background math:</strong> explain bias subtraction, sensor-axis mapping, the 13 gesture features, feature normalization, and the mapping to relative power and signed hook.</li>
+            <li><strong>Simulation math:</strong> derive the bowling trajectory, hook/friction terms, collision response, and knockdown threshold; explain projectile arcs and target geometry for the other games.</li>
+            <li><strong>Hardware/software tradeoffs:</strong> discuss two boards versus a wired controller, UDP versus a reliable stream, single-framebuffer RAM constraints, incremental drawing, and compressed audio in flash.</li>
+            <li><strong>Relevant intellectual property:</strong> identify existing sports-game trademarks, reused libraries, images, fonts, audio, and any relevant patents; document actual sources and licenses.</li></ul>
+        </section>
+        <!-- PROGRAM DESIGN: implementation details, difficulties, failed approaches, credits, AI. -->
+        <section id="software" class="report-section">
+          <h2>Program design</h2>
+          <ul><li><strong>Firmware organization:</strong> describe app/input/render code, UI modules, separate game modules, controller firmware, wireless transport, and shared drivers.</li>
+            <li><strong>Capture and calibration:</strong> explain the red-button capture lifecycle, 100 Hz local IMU sampling, bias/orientation correction, stationary rejection, and sensor-error handling.</li>
+            <li><strong>Gesture interpretation:</strong> describe the current trained model and nearest-neighbor power/hook estimates. Cite the model header and matching wireless training report; distinguish earlier model experiments.</li>
+            <li><strong>Bowling:</strong> explain deterministic collision physics, preserved standing-pin identities, ten-frame strike/spare scoring, tenth-frame bonuses, animation, and tuning.</li>
+            <li><strong>Basketball and cup pong:</strong> explain shared throw mapping, aiming, arcs, rim/table interactions, scoring geometry, attempt limits, and multiplayer state.</li>
+            <li><strong>Wireless robustness:</strong> explain request/session identifiers, duplicate rejection, stale-input freezing, command retries, cancellation, and reconnect behavior.</li>
+            <li><strong>Graphics and concurrency:</strong> describe VGA PIO/DMA, the core split, the 153,600-byte framebuffer, saved background patches, foreground masks, and Wi-Fi service during simulations.</li>
+            <li><strong>Audio:</strong> explain flash-resident IMA ADPCM, timer-driven decoding at 12.5 kHz, SPI DAC output, and volume/mute controls.</li>
+            <li><strong>Tricky implementation details:</strong> <mark>ADD</mark> concrete debugging stories, symptoms, root causes, and fixes; include approaches that did not work and why.</li>
+            <li><strong>Borrowed code and designs:</strong> credit original VGA/font/driver authors and identify team modifications with precise references.</li></ul>
+          <div class="callout"><h3>AI use · required discussion</h3><ul><li>Identify the tools/models used and which tasks they supported: code, debugging, tests, analysis, report writing, or visuals.</li>
+            <li>Describe which suggestions were accepted, changed, or rejected, and how the team checked their correctness.</li>
+            <li>Identify AI-assisted report/frontend work, including this draft, and explain the team’s review of factual claims and final text.</li>
+            <li><mark>ADD</mark> representative examples and limitations. Complete this account from the team’s actual workflow.</li></ul></div>
+        </section>
+        <section id="hardware" class="report-section">
+          <h2>Hardware design</h2>
+          <div class="hardware-pair"><article><h3>Handheld controller</h3><p>Pico W · MPU6050 · joystick · red button</p><ul><li>I²C sensor: SDA GP8 / SCL GP9.</li>
+            <li>Joystick analog inputs: GP26 / GP27.</li>
+            <li>Red button: GP14 to ground, pull-up enabled.</li>
+            <li>3.3 V peripherals and common ground.</li></ul></article><article><h3>Ground station</h3><p>Pico W · VGA · MCP4822 DAC</p><ul><li>VGA sync: GP16 / GP17.</li>
+            <li>VGA color outputs: GP18–GP21 with resistor network.</li>
+            <li>DAC SPI: CS GP5 / SCK GP6 / MOSI GP7.</li>
+            <li>Hosts the direct Wi-Fi access point.</li></ul></article></div>
+          <ul><li><strong>Reproducible build:</strong> add complete schematics, resistor values, power connections, physical pin numbering, component specifications, and build/flash instructions.</li>
+            <li><strong>Mechanical setup:</strong> <mark>ADD</mark> annotated controller and ground-station photos, mounting/orientation diagram, enclosure details, and cable strain relief.</li>
+            <li><strong>Electrical details:</strong> describe VGA resistor levels, DAC output/amplifier wiring, decoupling, and power sources. Identify GP28 as unused by the current wireless firmware.</li>
+            <li><strong>Timing and resources:</strong> explain the 150 MHz system clock and its overclock tradeoff, PIO/DMA allocation, memory use, and peripheral ownership.</li>
+            <li><strong>Design iterations:</strong> document unsuccessful wiring, mounting, signal, or power approaches and the final fixes.</li></ul>
+          <p class="caption">Pin assignments above are drawn from the repository’s hardware documentation. Verify them against the final physical build before submission.</p>
+        </section>
+        <!-- RESULTS: distinguish design targets, desktop checks, and hardware measurements. -->
+        <section id="results" class="report-section">
+          <h2>Results</h2>
+          <figure class="wide-figure"><img src="tuning.png" alt="Desktop-generated bowling tuning screen with trajectory plot and adjustable simulation parameters." width="854" height="480" loading="lazy"><figcaption>Existing tuning-interface preview. Replace or supplement with measured trajectories and experimental results.</figcaption></figure>
+          <p class="draft-note">Evidence to collect: this draft does not claim measured latency, frame rate, RF range, or user accuracy.</p>
+          <ul><li><strong>Test setup:</strong> record firmware revision, hardware configuration, clock rate, display, sensor orientation, Wi-Fi environment, and repeat counts.</li>
+            <li><strong>Execution speed:</strong> measure capture-to-response latency, simulation time, display update behavior, input responsiveness, flicker/tearing, and concurrent audio/Wi-Fi behavior.</li>
+            <li><strong>Signal evidence:</strong> add oscilloscope/logic-analyzer traces for VGA sync, sampling intervals, and audio timing; include axes, units, and acquisition settings.</li>
+            <li><strong>Accuracy:</strong> report repeatability of power/hook estimates and target outcomes. Document users, trial counts, error metrics, and failure cases.</li>
+            <li><strong>Model evaluation:</strong> evaluate the final wireless model separately from the historical 49-throw model. Explain small-dataset and same-user/session limitations; include held-out tests if collected.</li>
+            <li><strong>Network behavior:</strong> test packet gaps, stale controls, dropped results, disconnection/reconnection, and whether retries ever double-count attempts.</li>
+            <li><strong>Functional correctness:</strong> summarize relevant native regression tests for scoring, physics, capture, navigation, and multiplayer. State which behaviors require hardware testing.</li>
+            <li><strong>Safety:</strong> document 3.3 V input protection, secure wiring, safe grip/clearance during throws, cable management, and any enclosure or retention measures actually implemented.</li>
+            <li><strong>Usability:</strong> test calibration, menu navigation, recording cues, readability, color dependence, different grips, and learnability with other players.</li>
+            <li><strong>Supporting media:</strong> <mark>ADD</mark> final gameplay photographs/video, annotated plots, measured results, and a short explanation of each observation.</li></ul>
+        </section>
+        <section id="conclusions" class="report-section">
+          <h2>Conclusions</h2>
+          <ul><li><strong>Expectations versus results:</strong> compare the finished system with the original goals using measured evidence; identify incomplete or unreliable features.</li>
+            <li><strong>Lessons and improvements:</strong> discuss sensing/model generalization, controller ergonomics, rendering/memory, wireless resilience, and the changes you would prioritize next.</li>
+            <li><strong>Applicable standards:</strong> identify and cite the actual display, bus, wireless, and electrical requirements relevant to the build. Explain conformance and any deviations supported by testing.</li>
+            <li><strong>IP review:</strong> identify reused code/designs and public-domain material; discuss reverse engineering, relevant patents/trademarks, sample-part NDAs if any, and potential original contributions.</li>
+            <li><strong>Final assessment:</strong> <mark>ADD</mark> the team’s honest evaluation of what the project demonstrates and where its arcade approximations limit physical realism.</li></ul>
+        </section>
+        <section id="permissions" class="report-section">
+          <h2>Appendix A: Permissions</h2>
+          <p>Choose exactly one statement from each pair below before submission. Both choices are currently <strong>undecided</strong>; inclusion here does not record consent.</p>
+          <div class="permission-block"><h3>Course website</h3><ul><li>“The group approves this report for inclusion on the course website.”</li>
+            <li>“The group does not approve this report for inclusion on the course website.”</li></ul></div>
+          <div class="permission-block"><h3>Course YouTube channel</h3><ul><li>“The group approves the video for inclusion on the course youtube channel.”</li>
+            <li>“The group does not approve the video for inclusion on the course youtube channel.”</li></ul></div>
+        </section>
+        <section id="appendices" class="report-section">
+          <h2>Additional appendices</h2>
+          <ul><li><strong>Commented source listings:</strong> include the final C/program listings, firmware revision, build commands, toolchain/SDK versions, and original credits. <mark>ADD</mark> a self-contained source download to the report package.</li>
+            <li><strong>Schematics:</strong> include readable handheld, VGA resistor network, DAC/amplifier, and power schematics with a complete pin map.</li>
+            <li><strong>Team contributions:</strong> list each member’s specific hardware, firmware, testing, data collection, analysis, and report tasks.</li>
+            <li><strong>Parts and cost:</strong> add quantities, exact part numbers, vendors, unit prices, and total cost; identify borrowed/lab-provided parts. This is useful supporting material beyond the listed final-report appendices.</li>
+            <li><strong>Extra evidence:</strong> include supporting model evaluation, raw test summaries, detailed waveforms, and a final user guide as needed.</li></ul>
+        </section>
+        <section id="references" class="report-section">
+          <h2>References</h2>
+          <ul><li><a href="https://vanhunteradams.com/Pico/CourseMaterials/Final_Project.html">ECE 4760/5730 final project instructions</a> — required content and submission format.</li>
+            <li><a href="https://ece4760.github.io/Projects/Projects.html">ECE 4760 past projects</a> — project archive. Identify any specific projects that influenced this work.</li>
+            <li><strong>Datasheets:</strong> <mark>ADD</mark> exact Raspberry Pi Pico W/RP2040, MPU6050, MCP4822, and peripheral datasheets used, with document revisions.</li>
+            <li><strong>Vendor and library sources:</strong> <mark>ADD</mark> component suppliers, Pico SDK version/license, VGA/graphics/font origins, and any borrowed code/design links.</li>
+            <li><strong>Background sources:</strong> <mark>ADD</mark> physics, gesture classification, wireless protocol, VGA timing, and bowling scoring references actually used.</li>
+            <li><strong>Report font:</strong> VT323 by Peter Hull, distributed under the SIL Open Font License. <a href="font_license.txt">Bundled license</a> · <a href="https://github.com/google/fonts/tree/main/ofl/vt323">Font source</a>.</li>
+            <li><strong>Audio and media:</strong> <mark>ADD</mark> source/author/license for every reused sound, music track, image, or visual asset, including permission evidence where needed.</li></ul>
+          <div class="callout submission"><h3>Submission checklist</h3><ul><li>Resolve every <mark>ADD</mark> note, replace outline bullets with final explanations, and complete the team’s permission choices.</li>
+            <li>Keep all report assets inside the submission directory and use relative internal links with matching filename case.</li>
+            <li>Use alphanumeric/underscore file basenames; name the submission folder with concatenated team NetIDs.</li>
+            <li>ZIP that folder, test it on your partner’s computer, and submit to the course-provided Cornell Box link.</li></ul></div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <footer class="wrap"><p>Pico Sports · ECE 4760</p><a href="#home">Back to top</a></footer>
+</body>
+</html>

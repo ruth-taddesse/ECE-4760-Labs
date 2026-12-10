@@ -60,3 +60,9 @@ Recorded-throw replay is skipped if `data/bowling.csv` is absent.
 
 See [hardware](docs/hardware.md), [game controls](docs/gameplay.md),
 [collection and training](docs/collection.md), and [demo builds](demos/README.md).
+
+## Final project report
+
+Open [report/index.html](report/index.html) in a browser for the draft homepage and
+required-section outline. See [report editing notes](report/README.md) for
+collaboration, asset updates, and submission packaging.
