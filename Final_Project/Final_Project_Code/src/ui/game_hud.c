@@ -1,3 +1,4 @@
+//show toss progress and results at the appropriate animation time, plus aiming and capture status.
 #include "game_hud.h"
 #include "draw.h"
 #include "players.h"
@@ -12,14 +13,14 @@ float toss_elapsed(const AppState *d){
 }
 bool toss_complete(const AppState *d){return d->has_shot&&toss_elapsed(d)>=d->toss.duration;}
 void draw_aim_marker(int x,int y){
-    // Two-tone crosshair remains visible on both the table and court.
+    //two-tone crosshair remains visible on both the table and court.
     drawHLine(x-7,y,15,WHITE);drawVLine(x,y-7,15,WHITE);
     drawHLine(x-5,y,11,BLACK);drawVLine(x,y-5,11,BLACK);
 }
-// Keep the scenery beneath the small crosshair, independently of the ball.
-// Composite old/new positions directly so cups and the rim never disappear
-// between erasing the marker and drawing its replacement.
-static unsigned char aim_under[2][113]; // two packed 15 x 15 patches
+//keep the scenery beneath the small crosshair, independently of the ball.
+//composite old/new positions directly so cups and the rim never disappear
+//between erasing the marker and drawing its replacement.
+static unsigned char aim_under[2][113]; //two packed 15 x 15 patches
 static unsigned aim_owner,aim_index;
 static int aim_x,aim_y;
 static unsigned aim_get(unsigned buffer,int x,int y,int cx,int cy){

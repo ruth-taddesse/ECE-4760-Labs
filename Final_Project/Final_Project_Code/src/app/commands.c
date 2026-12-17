@@ -1,3 +1,4 @@
+//parse terminal commands and dispatch them to the same game and menu actions used by the controller.
 #include "app/app.h"
 #include "app/input_source.h"
 #include "games/bowling/view.h"
@@ -32,7 +33,7 @@ void app_help(void){
 }
 void app_command(const char *input){
     game_update_turn();
-    // Normalize the command word; settings handles parameter names.
+    //normalize the command word; settings handles parameter names.
     char normalized[128];
     size_t length=strlen(input);
     if(length>=sizeof(normalized))length=sizeof(normalized)-1;
@@ -47,7 +48,7 @@ void app_command(const char *input){
         return;
     }
     bool busy=app.state==RECORDING||app.state==COUNTDOWN||app.state==CALIBRATING;
-    // Navigation may cancel a pending capture; never leave acquisition running behind a menu.
+    //navigation may cancel a pending capture; never leave acquisition running behind a menu.
     bool home=!strcmp(line,"MENU")||!strcmp(line,"HOME");
     bool quit=!strcmp(line,"QUIT")||!strcmp(line,"Q")||(app.view==HOME_VIEW&&!strcmp(line,"5"));
     bool settings=!strcmp(line,"SETTINGS")||(app.view==HOME_VIEW&&!busy&&!strcmp(line,"4"));

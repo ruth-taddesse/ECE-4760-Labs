@@ -1,3 +1,4 @@
+//draw the top-down bowling tuning tools and adjust parameters for replay and sample review.
 #include "settings.h"
 #include "app/app.h"
 #include "ui/draw.h"
@@ -37,8 +38,8 @@ void draw_settings(const AppState *d){
     ui_label(26,352,BLACK,"SET name value and RESET also work via USB.");
     ui_label(26,378,BLUE,"Tuning carries over to normal bowling.");
 }
-// Expand lateral display scale 4x to make small aim/hook differences legible.
-// Every point still uses the actual shared physics coordinates.
+//expand lateral display scale 4x to make small aim/hook differences legible.
+//every point still uses the actual shared physics coordinates.
 #define MAP_SCALE 16.0f
 #define MAP_BOTTOM 418
 #define MAP_CENTER 124
@@ -114,7 +115,7 @@ static void draw_tuning_panel(const AppState *d){
         else if(d->collection_review){
             const char *names[]={"Label","Desired power","Desired hook","Start position","Aim angle (deg)","Speed gain","Hook gain","Friction","Hook start (distance)","Randomness","SAVE","RETRY","SKIP"};
             float params[7];values(&d->tuning,params);
-            // Keep SAVE, RETRY, and SKIP together on the last page.
+            //keep SAVE, RETRY, and SKIP together on the last page.
             unsigned first=(d->collection_row/5)*5;
             snprintf(line,sizeof(line),"Page %u/3 / %s",first/5+1,first==10?"CHOOSE AN ACTION":"THROW SETTINGS");
             ui_label(215,157,BLUE,line);

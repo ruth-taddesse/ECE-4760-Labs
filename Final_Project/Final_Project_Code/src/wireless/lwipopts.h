@@ -1,3 +1,4 @@
+//configure a polling udp-only network stack with dhcp enabled for hotspot mode.
 #ifndef LWIPOPTS_H
 #define LWIPOPTS_H
 #define NO_SYS 1

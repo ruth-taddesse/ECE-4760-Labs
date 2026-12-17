@@ -1,3 +1,4 @@
+//input initialization and update interface; call the update regularly from the main loop.
 #ifndef SPORTS_INPUT_H
 #define SPORTS_INPUT_H
 #include <stdint.h>

@@ -1,3 +1,4 @@
+//settings and tuning interfaces support full screens and smaller status-only redraws.
 #ifndef SPORTS_SETTINGS_H
 #define SPORTS_SETTINGS_H
 #include "app/state.h"

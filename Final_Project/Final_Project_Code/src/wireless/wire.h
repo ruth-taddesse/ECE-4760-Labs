@@ -1,3 +1,4 @@
+//shared packet layout carries commands, acknowledgments, controller status, and raw sample chunks.
 #ifndef SPORTS_WIRE_H
 #define SPORTS_WIRE_H
 #include <stdint.h>
@@ -7,7 +8,7 @@
 #define WIRE_VERSION 3u
 enum { WIRE_COMMAND=1, WIRE_STATUS=2 };
 #include "common/control.h"
-// Native IEEE754 little-endian RP2040 peers; state values are in common/control.h.
+//native IEEE754 little-endian RP2040 peers; state values are in common/control.h.
 enum { WIRE_RAW_MAX=300, WIRE_RAW_CHUNK=8 };
 typedef struct { uint32_t elapsed_us; float a[3],g[3]; } WireSample;
 typedef struct {

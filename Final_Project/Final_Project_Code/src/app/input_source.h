@@ -1,3 +1,4 @@
+//abstract controller transport so application code reads controls and requests work through one interface.
 #ifndef SPORTS_INPUT_SOURCE_H
 #define SPORTS_INPUT_SOURCE_H
 #include <stdbool.h>

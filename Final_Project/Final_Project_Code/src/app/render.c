@@ -1,3 +1,4 @@
+//draw snapshots of application state on the display core and update only the regions that changed.
 #include "app/app.h"
 #include "games/bowling/view.h"
 #include "games/basketball/view.h"
@@ -86,8 +87,8 @@ void app_render_loop(void){
             if(!screen.has_shot&&!app.has_shot&&(capture_state(screen.state)||capture_state(app.state))){
                 capture_cue=screen.state!=app.state||screen.phase!=app.phase||screen.countdown!=app.countdown;
                 capture_counts=screen.samples!=app.samples||screen.errors!=app.errors||screen.missed!=app.missed||screen.rail!=app.rail;
-                // These fields have their own small text regions. Exclude them
-                // from the scenery comparison without allocating another snapshot.
+                //these fields have their own small text regions. Exclude them
+                //from the scenery comparison without allocating another snapshot.
                 screen.state=app.state;screen.phase=app.phase;screen.countdown=app.countdown;
                 screen.samples=app.samples;screen.errors=app.errors;screen.missed=app.missed;screen.rail=app.rail;
             }
@@ -98,7 +99,7 @@ void app_render_loop(void){
         }
         bool aiming=rendered&&screen.view==BOWLING_VIEW&&app.view==BOWLING_VIEW&&
             !screen.has_shot&&!app.has_shot&&screen.tuning.start_x!=app.tuning.start_x;
-        // Start position is rendered by the sprite updater, not the static UI.
+        //start position is rendered by the sprite updater, not the static UI.
         if(aiming)screen.tuning.start_x=app.tuning.start_x;
         if(rendered&&screen.view==app.view&&(app.view==BASKETBALL_VIEW||app.view==CUP_PONG_VIEW)){
             TossGame *old=app.view==BASKETBALL_VIEW?&screen.basketball:&screen.cup_pong;
@@ -124,7 +125,7 @@ void app_render_loop(void){
             if(capture_cue||tuning_panel)draw_footer(&screen);
             rendered_at=frame_now;continue;
         }
-        // Tuning is static; each playable game advances its own captured path.
+        //tuning is static; each playable game advances its own captured path.
         bool animating=game_view(screen.view)&&screen.view!=BOWLING_TUNING_VIEW&&screen.has_shot&&
             (frame_now<screen.animation_start||(frame_now-screen.animation_start)*1e-6f<game_duration(&screen));
         if(!changed&&!animating&&!was_animating&&!aiming)continue;

@@ -1,3 +1,4 @@
+//validate packet contents and compare wrapping sequence numbers before accepting remote state.
 #include "wireless/wire.h"
 #include <math.h>
 bool wire_newer(uint32_t n,uint32_t p){return (int32_t)(n-p)>0;}

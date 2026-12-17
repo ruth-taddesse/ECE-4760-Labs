@@ -1,3 +1,4 @@
+//decode ima adpcm nibbles by updating the predicted sample and quantization step.
 #ifndef SPORTS_AUDIO_CODEC_H
 #define SPORTS_AUDIO_CODEC_H
 #include <stdint.h>

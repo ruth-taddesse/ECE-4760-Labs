@@ -1,3 +1,4 @@
+//shared application entry points and globals connect menus, game logic, and rendering.
 #ifndef SPORTS_APP_H
 #define SPORTS_APP_H
 #include "state.h"

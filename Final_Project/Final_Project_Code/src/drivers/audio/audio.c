@@ -1,3 +1,4 @@
+//stream decoded audio samples to dac channel a using a hardware timer and spi.
 /* MCP4822 channel A, matching Hunter Adams' Lab 1 SPI wiring.
  * Timer-driven streaming from flash; no audio DMA/PIO or render-core work.
  */
@@ -40,7 +41,7 @@ void audio_play(unsigned clip){
 }
 static void audio_tick(void){
     timer_hw->intr=1u<<alarm_num;
-    // Keep the 12.5 kHz cadence; skip missed deadlines instead of a catch-up ISR storm.
+    //keep the 12.5 kHz cadence; skip missed deadlines instead of a catch-up ISR storm.
     next_tick+=80;uint32_t now=timer_hw->timerawl;
     if((int32_t)(next_tick-now)<=0)next_tick=now+80;
     timer_hw->alarm[alarm_num]=next_tick;
@@ -57,10 +58,10 @@ static void audio_tick(void){
             else data=NULL;
         }
     }
-    // Only slew to midpoint when silent/muted; normal PCM is unfiltered.
+    //only slew to midpoint when silent/muted; normal PCM is unfiltered.
     if(!data||muted){int delta=target-last_dac;if(delta>32)delta=32;if(delta< -32)delta=-32;target=last_dac+delta;}
     if(target<0)target=0;if(target>4095)target=4095;last_dac=target;
-    uint16_t word=0x3000u|(unsigned)target; // A, unity gain, active
+    uint16_t word=0x3000u|(unsigned)target; //a, unity gain, active
     gpio_put(5,0);spi_write16_blocking(spi0,&word,1);gpio_put(5,1);
 }
 void audio_init(void){

@@ -1,3 +1,4 @@
+//collect reviewed training throws, assemble raw samples, and wait for the host save acknowledgment.
 #include "collection.h"
 #include "session.h"
 #include "app/app.h"
@@ -18,6 +19,7 @@ void collection_cancel(void){
     app.collection_review=app.collection_saving=false;app.collection_raw=0;
     raw_total=raw_received=owner=request=target=0;memset(seen,0,sizeof(seen));token[0]=0;
 }
+//assemble repeated raw-sample chunks into the current capture for review and host logging.
 void collection_receive(const WirePacket *p){
     if(!app.collecting||p->state!=PLAYING||!p->raw_total)return;
     if(owner!=p->session||request!=p->request||target!=p->target){
@@ -36,6 +38,7 @@ void collection_result(void){
     app.collection_prediction=app.shot;app.target_power=app.shot.power;app.target_hook=app.shot.hook;
     app.collection_label=app.collection_requested;app.collection_review=true;app.collection_row=0;
 }
+//recalculate the preview from the current shot and settings, then restart its animation.
 static void preview(void){app.shot.power=app.target_power;app.shot.hook=app.target_hook;bowling_tuning_simulate();}
 void collection_adjust(int direction){
     mutex_enter_blocking(&app_lock);
@@ -58,6 +61,7 @@ void collection_adjust(int direction){
     }
     mutex_exit(&app_lock);
 }
+//advance the review controls or begin saving the accepted sample.
 void collection_select(void){
     if(app.collection_saving||collection_total()>=20)return;
     if(!app.collection_review){app_command(calibrated?"THROW":"CAL");return;}
@@ -70,7 +74,7 @@ void collection_select(void){
     }
     bool retry=app.collection_row==COLLECTION_RETRY;
     mutex_enter_blocking(&app_lock);collection_cancel();app.has_shot=false;app.state=calibrated?READY:NEED_CAL;
-    // Skip changes the requested category without counting an uncollected sample.
+    //skip changes the requested category without counting an uncollected sample.
     if(!retry){for(unsigned i=1;i<=5;i++){unsigned c=(app.collection_requested+i)%5;if(app.collection_counts[c]<4){app.collection_requested=app.collection_label=c;break;}}}
     mutex_exit(&app_lock);source_request(OP_STOP);
     if(retry)app_command("THROW");
@@ -82,6 +86,7 @@ static void metadata(void){
     printf(",%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g",t->start_x,t->aim_deg,t->speed_gain,t->hook_gain,t->friction,t->hook_start,t->randomness);
     for(int i=0;i<13;i++)printf(",%.9g",p->features[i]);puts("");
 }
+//handle the host logger protocol, including confirmation that a reviewed sample was saved.
 bool collection_command(const char *line){
     unsigned counts[5]={0},at;char id[64],extra;
     float v[7];

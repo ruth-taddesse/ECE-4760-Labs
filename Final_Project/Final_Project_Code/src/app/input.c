@@ -1,3 +1,4 @@
+//translate joystick directions and select events into navigation, aiming, calibration, and throws.
 #include "app/app.h"
 #include "app/input.h"
 #include "app/input_source.h"
@@ -10,8 +11,8 @@
 #define JOY_CENTER 2048.0f
 #define JOY_DEADZONE 256.0f
 #define JOY_SPEED 1.5f
-#define JOY_DIRECTION -1.0f // controller rotated 180 degrees for antenna placement
-#define JOY_Y_DIRECTION 1.0f // rotated mounting: higher ADC values move down
+#define JOY_DIRECTION -1.0f //controller rotated 180 degrees for antenna placement
+#define JOY_Y_DIRECTION 1.0f //rotated mounting: higher ADC values move down
 static uint64_t joystick_last,menu_repeat;
 static int menu_direction;
 
@@ -82,7 +83,7 @@ void app_update_input(uint64_t now) {
         if(direction!=menu_direction || now>=menu_repeat){
             bool first=direction!=menu_direction;
             menu_direction=direction;menu_repeat=now+(first?400000:180000);
-            // Spatial navigation: three game tiles above Settings and Quit.
+            //spatial navigation: three game tiles above Settings and Quit.
             static const unsigned next[4][5]={
                 {1,2,2,4,4}, {0,0,1,3,3}, {3,3,4,3,4}, {0,1,2,0,2}
             };

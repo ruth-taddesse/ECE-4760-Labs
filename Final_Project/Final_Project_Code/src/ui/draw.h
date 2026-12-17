@@ -1,3 +1,4 @@
+//shared drawing helpers apply display aspect correction and standard text/button styling.
 #ifndef SPORTS_UI_DRAW_H
 #define SPORTS_UI_DRAW_H
 #include <stdbool.h>

@@ -1,3 +1,4 @@
+//translate screen changes and bowling impacts into music, pin-hit, and queued strike playback.
 #include "audio.h"
 #include "app/app.h"
 #include "pico/stdlib.h"
@@ -9,8 +10,8 @@ static uint64_t pending_strike;
 void audio_update(void){
     uint64_t now=time_us_64();
     bool home=app.view==HOME_VIEW;
-    // A player's turn can finish before the pin sound finishes. Keep the
-    // celebration queued across player changes and the final results screen.
+    //a player's turn can finish before the pin sound finishes. Keep the
+    //celebration queued across player changes and the final results screen.
     if(app.view!=BOWLING_VIEW&&app.view!=RESULTS_VIEW)pending_strike=0;
     if(pending_strike&&now>=pending_strike){audio_play(AUDIO_STRIKE);pending_strike=0;}
     if(home!=was_home){audio_play(home?AUDIO_THEME:AUDIO_SILENT);was_home=home;tracking=false;}

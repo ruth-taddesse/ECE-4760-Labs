@@ -1,3 +1,4 @@
+//application state holds the selected screen, player banks, capture status, and current trajectory.
 #ifndef SPORTS_APP_STATE_H
 #define SPORTS_APP_STATE_H
 #include <stdbool.h>
@@ -36,8 +37,8 @@ typedef struct AppState {
     BowlTuning tuning;
     BowlThrow shot;
     TossGame basketball,cup_pong;
-    // Only the selected game's last throw is displayed. Share trajectory RAM
-    // to preserve the single-framebuffer ground station's memory budget.
+    //only the selected game's last throw is displayed. Share trajectory RAM
+    //to preserve the single-framebuffer ground station's memory budget.
     union { BowlPath path; TossPath toss; };
     uint64_t animation_start;
 } AppState;

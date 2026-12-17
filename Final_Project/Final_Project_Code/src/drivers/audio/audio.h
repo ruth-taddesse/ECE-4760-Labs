@@ -1,3 +1,4 @@
+//audio playback and terminal controls used by the ground-station main loop.
 #ifndef SPORTS_AUDIO_H
 #define SPORTS_AUDIO_H
 #include <stdbool.h>

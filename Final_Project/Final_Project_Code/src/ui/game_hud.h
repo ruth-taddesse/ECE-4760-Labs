@@ -1,3 +1,4 @@
+//shared basketball/cup-pong timing, aiming-marker, and status-display interfaces.
 #ifndef SPORTS_GAME_HUD_H
 #define SPORTS_GAME_HUD_H
 #include "app/state.h"

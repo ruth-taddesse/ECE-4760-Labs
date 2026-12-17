@@ -1,3 +1,4 @@
+//configure the sensor, convert readings to physical units, and estimate stationary calibration offsets.
 /* Burst-read/error-checked collection API, based on mpu6050.c by Hunter Adams.
  * TDK MPU-6000/6050 Register Map rev 4.2. Legacy fixed-point API is unchanged.
  */
@@ -26,6 +27,7 @@ static bool init_write(uint8_t reg, uint8_t value) {
              ADDRESS, reg, SDA_PIN, SCL_PIN);
     return false;
 }
+//initialize the i2c sensor and check configuration writes so failures can be reported at startup.
 bool imu_init(void) {
     i2c_init(I2C_CHAN, I2C_BAUD_RATE);
     gpio_set_function(SDA_PIN, GPIO_FUNC_I2C);
@@ -53,8 +55,8 @@ bool imu_init(void) {
     }
     if (!init_write(0x6b, 0x80)) return false;
     sleep_ms(100);
-    // 1 kHz / 10 = 100 Hz, ~44/42 Hz accel/gyro low-pass bandwidth.
-    // Keep every transaction bounded: a stalled sensor must not block Wi-Fi startup.
+    //1 kHz / 10 = 100 Hz, ~44/42 Hz accel/gyro low-pass bandwidth.
+    //keep every transaction bounded: a stalled sensor must not block Wi-Fi startup.
     if (!init_write(0x6b, 1) || !init_write(0x1a, 3) || !init_write(0x19, 9) ||
         !init_write(0x1b, 0x18) || !init_write(0x1c, 0x10)) return false;
     sleep_ms(100);
@@ -68,6 +70,7 @@ bool imu_init(void) {
              ok ? "MPU6050 ready" : "Configuration mismatch",config[0],config[1],config[2],config[3]);
     return ok;
 }
+//read one sensor sample and convert raw axes to acceleration and angular-rate units.
 bool imu_read(ImuReading *r) {
     uint8_t bytes[14];
     if (!read_regs(0x3b, bytes, sizeof(bytes))) return false;
@@ -81,9 +84,10 @@ bool imu_read(ImuReading *r) {
     }
     return true;
 }
+//measure stationary samples and reject unsuitable captures before publishing new bias offsets.
 bool imu_calibrate(ImuBias *bias) {
     double sum[6] = {0}, square[6] = {0};
-    // Allow vibration from pressing Enter/setting the controller down to settle.
+    //allow vibration from pressing Enter/setting the controller down to settle.
     sleep_ms(1000);
     uint64_t next = time_us_64();
     for (int n = 0; n < 200; n++) {

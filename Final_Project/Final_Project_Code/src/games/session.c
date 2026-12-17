@@ -1,3 +1,4 @@
+//coordinate game selection, throw results, and separate player state for each sport.
 #include "session.h"
 #include "app/app.h"
 #include "games/bowling/session.h"
@@ -29,6 +30,7 @@ void game_reset(void){
     else {bowl_game_reset(&app.game);app.view=BOWLING_VIEW;}
     app.has_shot=false;app.state=!healthy?SENSOR_ERROR:calibrated?READY:NEED_CAL;
 }
+//dispatch to the selected sport, save the score, and mark when its player turn should end.
 void game_finish_throw(void){
     if(!game_view(app.view))return;
     if(!toss_view(app.view)){
@@ -48,12 +50,14 @@ void game_finish_throw(void){
 
 static unsigned slot(AppView view){return view==BASKETBALL_VIEW?1:view==CUP_PONG_VIEW?2:0;}
 const MultiplayerGame *game_players(const AppState *s){return &s->multiplayer[slot(s->view==RESULTS_VIEW?s->selected_game:s->view)];}
+//copy the active score/rack into that player bank before changing screens or turns.
 void game_store_player(void){
     if(app.view==BOWLING_TUNING_VIEW||!game_view(app.view))return;
     MultiplayerGame *m=&app.multiplayer[slot(app.view)];if(!m->initialized)return;
     if(app.view==BOWLING_VIEW)m->bowling[m->current]=app.game;
     else m->toss[m->current]=app.view==BASKETBALL_VIEW?app.basketball:app.cup_pong;
 }
+//restore the next player score and aim state while clearing the previous throw animation.
 static void load_player(void){
     MultiplayerGame *m=&app.multiplayer[slot(app.view)];
     if(app.view==BOWLING_VIEW)app.game=m->bowling[m->current];
@@ -68,10 +72,11 @@ void game_choose_players(AppView view){
     app.player_choice=m->initialized?m->count:1;app.view=PLAYER_SETUP_VIEW;
     app.has_shot=false;app.turn_pending=false;
 }
+//initialize up to five separate player records, or resume a match with the same player count.
 void game_start_players(unsigned count){
     if(count<1||count>MAX_PLAYERS)return;
     app.view=app.selected_game;MultiplayerGame *m=&app.multiplayer[slot(app.view)];
-    // Re-selecting the same count resumes the saved match. NEWGAME resets it.
+    //re-selecting the same count resumes the saved match. NEWGAME resets it.
     if(!m->initialized||m->count!=count){
         *m=(MultiplayerGame){0};m->count=count;m->initialized=true;
         for(unsigned i=0;i<count;i++){
@@ -81,6 +86,7 @@ void game_start_players(unsigned count){
     load_player();
     if(m->finished)app.view=RESULTS_VIEW;
 }
+//wait for animation completion, skip finished players, and show results when everyone is done.
 void game_update_turn(void){
     if(!app.turn_pending||app_playback_active()||!game_view(app.view)||app.view==BOWLING_TUNING_VIEW)return;
     mutex_enter_blocking(&app_lock);

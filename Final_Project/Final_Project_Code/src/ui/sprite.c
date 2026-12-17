@@ -1,3 +1,4 @@
+//composite small moving sprites against saved background pixels to avoid full-screen redraws.
 #include "sprite.h"
 #include "draw.h"
 #include <math.h>
@@ -12,6 +13,7 @@ static unsigned get(const unsigned char *p,int i){return (p[i/2]>>((i&1)*4))&15u
 static void put(unsigned char *p,int i,unsigned c){unsigned s=(i&1)*4;p[i/2]=(p[i/2]&~(15u<<s))|(c<<s);}
 static bool inside(Rect r,int x,int y){return x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h;}
 static unsigned pixel(int x,int y){return (unsigned)readPixel(x,y)&15u;}
+//select scratch-buffer ownership and define the clipped rectangle for the next sprite.
 void ui_sprite_begin(unsigned next_owner,int x,int y,int w,int h){
     if(animation_claim(next_owner))valid=false;
     owner=next_owner;current=(Rect){x,y,w,h};occluding=false;
@@ -22,6 +24,7 @@ void ui_sprite_occluding(bool value){occluding=value;}
 bool ui_sprite_intersects(int x,int y,int w,int h){
     return canvas_ok&&current.w&&current.h&&x<current.x+current.w&&x+w>current.x&&y<current.y+current.h&&y+h>current.y;
 }
+//write a sprite pixel or mask it out when foreground geometry should hide the moving object.
 void ui_sprite_pixel(int x,int y,char color){
     if(!canvas_ok||!inside(current,x,y))return;
     int i=(y-current.y)*current.w+x-current.x;unsigned bit=1u<<(i&7);

@@ -1,3 +1,4 @@
+//render multiplayer scores and highlight the current player while respecting animation timing.
 #include "players.h"
 #include "draw.h"
 #include "pico/stdlib.h"
@@ -22,7 +23,7 @@ static unsigned shown_score(const AppState *d,const MultiplayerGame *m,unsigned 
 bool ui_player_header(const AppState *d,const MultiplayerGame *m,const char *game_name){
     if(!m->initialized||!m->count||m->count>MAX_PLAYERS)return false;
     char text[40];char current_color=ui_player_color(m->current);
-    // Toss games have room above their divider for a separate title and turn row.
+    //toss games have room above their divider for a separate title and turn row.
     bool bowling=d->view==BOWLING_VIEW;
     int caption_y=bowling?2:6,turn_y=bowling?10:20,card_y=bowling?2:8;
     snprintf(text,sizeof(text),"%s / %u PLAYER%s",game_name,m->count,m->count==1?"":"S");

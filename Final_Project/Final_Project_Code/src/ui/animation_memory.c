@@ -1,3 +1,4 @@
+//share animation scratch storage between mutually exclusive game views.
 #include "animation_memory.h"
 AnimationMemory animation_memory;
 static unsigned current_owner;

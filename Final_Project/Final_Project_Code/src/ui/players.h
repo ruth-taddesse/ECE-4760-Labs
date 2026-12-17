@@ -1,3 +1,4 @@
+//shared multiplayer header interface for the sport views.
 #ifndef SPORTS_UI_PLAYERS_H
 #define SPORTS_UI_PLAYERS_H
 #include "app/state.h"

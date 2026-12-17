@@ -1,3 +1,4 @@
+//allocate the shared application state and synchronization objects used by both ground-station cores.
 #include "app.h"
 #include "pico/stdlib.h"
 #include "games/session.h"

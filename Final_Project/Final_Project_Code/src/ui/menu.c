@@ -1,3 +1,4 @@
+//render navigation, player-count selection, and final standings; route menu commands into game actions.
 #include "menu.h"
 #include "app/app.h"
 #include "ui/draw.h"

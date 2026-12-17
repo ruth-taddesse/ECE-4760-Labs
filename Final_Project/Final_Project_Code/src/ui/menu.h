@@ -1,3 +1,4 @@
+//menu drawing and command interfaces used by the application renderer and input handling.
 #ifndef SPORTS_MENU_H
 #define SPORTS_MENU_H
 #include "app/state.h"

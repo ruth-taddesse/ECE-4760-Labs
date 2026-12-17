@@ -1,3 +1,4 @@
+//project the bowling lane and pin animation into the player-facing perspective view.
 #include "view.h"
 #include "animation.h"
 #include "ui/draw.h"
@@ -26,7 +27,7 @@ static void draw_scorecard(const BowlGame *g){
         bool active=!g->over&&(unsigned)f==g->frame;
         drawRect(x,52,60,44,active?BLUE:LIGHT_BLUE);
         snprintf(text,sizeof(text),"%d",f+1);ui_label(x+3,55,BLUE,text);
-        // Separate roll slots so e.g. 4 and 3 cannot read as "43".
+        //separate roll slots so e.g. 4 and 3 cannot read as "43".
         for(int b=0;b<(f==9?3:2);b++){
             char mark[2]={bowling_roll_mark(g,f,b),'\0'};
             int roll_x=f==9?x+20+b*16:x+24+b*24;
@@ -46,7 +47,7 @@ const char *bowling_path_result(const BowlPath *p){
 static void draw_pin_overview(unsigned standing){
     char text[32];
     fillRect(466,154,144,136,WHITE);
-    // Use the alley's orange boards, lengthwise seams, white edges and gutters.
+    //use the alley's orange boards, lengthwise seams, white edges and gutters.
     fillRect(466,154,144,112,DARK_BLUE);
     const int left=472,right=603;
     fillRect(left,154,right-left+1,112,ORANGE);
@@ -148,14 +149,14 @@ static void draw_bowling_frame(const AppState *d,bool scene_only){
     draw_bowling_status(d,shown,complete);
     drawHLine(24,104,592,LIGHT_BLUE);
     ui_label(232,112,BLUE,"APPROACH / FULL LANE");
-    // Match the sky blue surroundings of the basketball and cup pong scenes.
-    // Animation leaves the header, scorecard, and footer intact.
+    //match the sky blue surroundings of the basketball and cup pong scenes.
+    //animation leaves the header, scorecard, and footer intact.
     fillRect(16,124,609,306,LIGHT_BLUE);
-    // A dark back wall keeps the separated white pin silhouettes visible.
+    //a dark back wall keeps the separated white pin silhouettes visible.
     fillRect(250,124,140,60,DARK_BLUE);
-    // Visible approach behind the foul line gives a fixed, pulled-back view.
+    //visible approach behind the foul line gives a fixed, pulled-back view.
     fillRect(16,FOUL_LINE_Y,609,30,ORANGE);
-    // Fill trapezoid row by row: boards converge toward the far pin deck.
+    //fill trapezoid row by row: boards converge toward the far pin deck.
     for(int row=bowling_project_y(BOWL_LENGTH);row<=FOUL_LINE_Y;row++){
         float distance=FOUL_LINE_Y-row;
         float y=distance/(CAMERA_Y_SCALE-CAMERA_DEPTH*distance);

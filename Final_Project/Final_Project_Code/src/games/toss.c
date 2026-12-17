@@ -1,20 +1,25 @@
+//simulate basketball and cup-pong flight, detect contacts, and store a timed path for playback.
 #include "toss.h"
 #include <math.h>
 #include <string.h>
 
 static float clamp(float x,float lo,float hi){return fmaxf(lo,fminf(hi,x));}
+//clear attempts and score and restore the complete cup rack for a new player game.
 void toss_game_reset(TossGame *g){
     memset(g,0,sizeof(*g));g->initialized=true;g->cups=BOWL_FULL_RACK;
 }
+//place cup centers in a four-row triangular rack used by both simulation and drawing.
 void toss_cup_position(unsigned index,float *x,float *y){
     unsigned row=0,count=4;
     while(index>=count&&row<3){index-=count;row++;count--;}
     *x=((float)index-(count-1)*.5f)*CUP_PONG_CUP_SPACING;
     *y=CUP_PONG_RACK_BACK_Y-row*CUP_PONG_ROW_SPACING;
 }
+//map the normalized depth control to the front and back of the cup rack.
 float toss_cup_target_y(float aim_y){
     return CUP_PONG_RACK_FRONT_Y+(CUP_PONG_RACK_BACK_Y-CUP_PONG_RACK_FRONT_Y)*clamp(aim_y,0,1);
 }
+//derive launch velocity from aim and motion strength, then integrate gravity and collision responses.
 void toss_simulate(bool basketball,const BowlThrow *shot,float aim_x,float aim_y,
                    unsigned cups,TossPath *p){
     memset(p,0,sizeof(*p));p->cup=-1;p->cups_before=cups&BOWL_FULL_RACK;
@@ -27,7 +32,7 @@ void toss_simulate(bool basketball,const BowlThrow *shot,float aim_x,float aim_y
     float flight=target_y/vy;
     float target_x=clamp(aim_x,-1,1)*(basketball?1.8f:.65f)+hook*(basketball?.45f:.10f);
     float vx=target_x/flight;
-    // Medium strength reaches the aiming marker; motion changes range/height.
+    //medium strength reaches the aiming marker; motion changes range/height.
     float vz=basketball?4.7f+3.5f*power:
         (CUP_PONG_CUP_HEIGHT-z+.5f*gravity*flight*flight)/flight+(power-.5f)*2.4f;
     unsigned bounces=0;float settled_at=-1;
@@ -37,7 +42,7 @@ void toss_simulate(bool basketball,const BowlThrow *shot,float aim_x,float aim_y
         x+=vx*dt;y+=vy*dt;z+=vz*dt-.5f*gravity*dt*dt;vz-=gravity*dt;
         float t=step*dt;
         if(basketball&&!p->made){
-            // A swept backboard plane prevents fast shots tunneling through it.
+            //a swept backboard plane prevents fast shots tunneling through it.
             float board=BASKETBALL_BACKBOARD_Y-r;
             if(old_y<board&&y>=board){
                 float u=(board-old_y)/(y-old_y);
@@ -46,7 +51,7 @@ void toss_simulate(bool basketball,const BowlThrow *shot,float aim_x,float aim_y
                     y=board;vy=-fabsf(vy)*.55f;p->backboard=true;
                 }
             }
-            // Torus contact around a horizontal hoop at (0, 6, 3.05).
+            //torus contact around a horizontal hoop at (0, 6, 3.05).
             float radial=hypotf(x,y-6),dz=z-3.05f;
             float edge=radial-.4f,dist=hypotf(edge,dz);
             if(dist<r+.04f&&radial>.001f){
@@ -94,7 +99,7 @@ void toss_simulate(bool basketball,const BowlThrow *shot,float aim_x,float aim_y
                 }
             }
         }
-        // Court floor / tabletop. Off-table balls fall below the table instead.
+        //court floor / tabletop. Off-table balls fall below the table instead.
         bool surface=basketball||(fabsf(x)<=CUP_PONG_TABLE_HALF_WIDTH&&y>=0&&y<=3);
         if(!p->made&&surface&&z<r&&vz<0){
             z=r;vz=-vz*(basketball?.55f:.6f);vx*=.8f;vy*=.8f;
@@ -103,8 +108,8 @@ void toss_simulate(bool basketball,const BowlThrow *shot,float aim_x,float aim_y
         }
         if(p->made&&!basketball&&z<.05f)z=.05f;
         if(p->made&&basketball&&z<r){z=r;if(settled_at<0)settled_at=t+.3f;}
-        // Cup pong keeps its first off-table crossing. Basketball needs the
-        // complete path to distinguish an overshoot from a returning rebound.
+        //cup pong keeps its first off-table crossing. Basketball needs the
+        //complete path to distinguish an overshoot from a returning rebound.
         if(!basketball&&p->out_at<0&&(fabsf(x)>CUP_PONG_TABLE_HALF_WIDTH||y<0||y>3))p->out_at=t;
         p->points[p->count++]=(TossPoint){x,y,z,t};
         if((settled_at>=0&&t>=settled_at)||z<-1.2f||y>9||y<-1||fabsf(x)>4)break;
@@ -113,13 +118,14 @@ void toss_simulate(bool basketball,const BowlThrow *shot,float aim_x,float aim_y
     if(basketball&&!p->made){
         for(unsigned i=0;i<p->count;i++){
             const TossPoint *q=&p->points[i];
-            // Going behind the hoop at rim height, or wide of the court,
-            // isn't a yeet. The whole ball must clear the backboard's top.
+            //going behind the hoop at rim height, or wide of the court,
+            //isn't a yeet. The whole ball must clear the backboard's top.
             if(q->y<=BASKETBALL_BACKBOARD_Y)p->out_at=-1;
             else if(p->out_at<0&&q->z-r>BASKETBALL_BACKBOARD_TOP)p->out_at=q->t;
         }
     }
 }
+//award two points per basket or remove one made cup; finish when the attempt/rack limit is reached.
 void toss_game_record(TossGame *g,bool basketball,const TossPath *p){
     if(g->over)return;
     g->attempts++;
@@ -131,6 +137,7 @@ void toss_game_record(TossGame *g,bool basketball,const TossPath *p){
         g->over=!g->cups||g->attempts>=CUP_PONG_SHOTS;
     }
 }
+//interpolate adjacent trajectory points so animation time is independent of the physics sample rate.
 TossPoint toss_sample(const TossPath *p,float seconds){
     if(!p->count)return (TossPoint){0};
     unsigned i=0;while(i+1<p->count&&p->points[i+1].t<=seconds)i++;

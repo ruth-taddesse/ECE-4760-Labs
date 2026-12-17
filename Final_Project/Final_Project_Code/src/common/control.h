@@ -1,3 +1,4 @@
+//shared capture states and operation codes keep the controller and ground station in agreement.
 #ifndef SPORTS_CONTROL_H
 #define SPORTS_CONTROL_H
 /* Values are part of the controller/ground wire protocol. */

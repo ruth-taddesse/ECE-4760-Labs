@@ -100,3 +100,25 @@ footer p { margin: 0; }
   .report-section { padding-block: 22px; }
   .hardware-pair, figure { break-inside: avoid; }
 }
+.report-body { max-width: 900px; }
+.report-section h3 { margin-top: 1.6rem; }
+.video-frame { aspect-ratio: 16 / 9; background: #102552; margin-top: 24px; }
+.video-frame iframe { width: 100%; height: 100%; border: 0; }
+.media-slot { border: 2px dashed #879dc2; padding: 24px; background: #f3f7ff; }
+.media-slot span { font: bold 13px Arial, sans-serif; letter-spacing: .08em; color: #405a83; }
+.media-slot h3 { margin-top: 10px; }
+.media-slot p { margin-bottom: 0; }
+.table-scroll { overflow-x: auto; margin: 22px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+caption { text-align: left; font-weight: bold; margin-bottom: 10px; }
+th, td { border: 1px solid var(--line); padding: 10px 12px; text-align: left; vertical-align: top; }
+thead, tbody th { background: #eef3ff; }
+.equation { background: #eef3ff; padding: 18px; font-family: monospace; overflow-x: auto; }
+.timeline { padding-left: 24px; }
+.timeline > li { padding: 0 0 18px 12px; }
+code { overflow-wrap: anywhere; }
+pre { overflow-x: auto; background: #f4f6fa; padding: 16px; font-size: 13px; line-height: 1.5; }
+details { border-bottom: 1px solid var(--line); padding: 12px 0; }
+summary { cursor: pointer; overflow-wrap: anywhere; }
+.system-node span, .game-grid figcaption, .hardware-pair p, .hardware-pair li { font-size: 14px; }
+@media print { .video-frame { display: none; } .table-scroll { overflow: visible; } }

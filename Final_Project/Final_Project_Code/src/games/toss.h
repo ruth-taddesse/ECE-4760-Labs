@@ -1,3 +1,4 @@
+//shared toss geometry, trajectory samples, collision outcomes, and per-player score state.
 #ifndef SPORTS_TOSS_H
 #define SPORTS_TOSS_H
 #include "games/bowling/bowling.h"
@@ -22,8 +23,8 @@ typedef struct {
     float duration;
     int cup;
     bool made, rim, backboard, bounced, side;
-    // First event times for synchronized audio; -1 means no event.
-    // Basketball out_at means a high overshoot that never returns past the post.
+    //first event times for synchronized audio; -1 means no event.
+    //basketball out_at means a high overshoot that never returns past the post.
     float rim_at,score_at,out_at;
 } TossPath;
 typedef struct {
@@ -32,11 +33,17 @@ typedef struct {
     bool initialized, over;
 } TossGame;
 
+//clear attempts and score and restore the complete cup rack for a new player game.
 void toss_game_reset(TossGame *game);
+//place cup centers in a four-row triangular rack used by both simulation and drawing.
 void toss_cup_position(unsigned index,float *x,float *y);
+//map the normalized depth control to the front and back of the cup rack.
 float toss_cup_target_y(float aim_y);
+//derive launch velocity from aim and motion strength, then integrate gravity and collision responses.
 void toss_simulate(bool basketball,const BowlThrow *shot,float aim_x,float aim_y,
                    unsigned cups,TossPath *path);
+//award two points per basket or remove one made cup; finish when the attempt/rack limit is reached.
 void toss_game_record(TossGame *game,bool basketball,const TossPath *path);
+//interpolate adjacent trajectory points so animation time is independent of the physics sample rate.
 TossPoint toss_sample(const TossPath *path,float seconds);
 #endif

@@ -1,3 +1,4 @@
+//cache background patches and composite moving balls/pins without clearing the whole display.
 #include "animation.h"
 #include "ui/draw.h"
 #include "ui/animation_memory.h"
@@ -5,8 +6,8 @@
 #include <string.h>
 #include <stdlib.h>
 
-// All visible pin silhouettes fit here, including the bounded sliding pins.
-// Save only this patch and the ball's background, rather than a second frame.
+//all visible pin silhouettes fit here, including the bounded sliding pins.
+//save only this patch and the ball's background, rather than a second frame.
 enum { DECK_X=240,DECK_Y=124,DECK_W=ANIMATION_DECK_W,DECK_H=ANIMATION_DECK_H,BALL_BYTES=ANIMATION_BALL_BYTES };
 typedef struct { int x,y,w,h; } Rect;
 #define deck animation_memory.bowling.deck
@@ -62,7 +63,7 @@ static void update_deck(const BowlBallSprite *ball,const BowlPinSprite pins[10])
         for(int x=0;x<DECK_W;x++)row[x]=unpack(deck,(y-DECK_Y)*DECK_W+x);
         for(int i=9;i>=0;i--)pin_row(row,y,&pins[i]);
         ball_row(row,DECK_X,DECK_W,y,ball);
-        // Never erase a pin/ball first: write only its final composited pixels.
+        //never erase a pin/ball first: write only its final composited pixels.
         for(int x=0;x<DECK_W;x++)if(pixel(DECK_X+x,y)!=row[x])drawPixel(DECK_X+x,y,row[x]);
     }
 }
@@ -74,7 +75,7 @@ static void trail_pixel(int x,int y){
     }else drawPixel(x,y,YELLOW);
 }
 static void trail_line(int x0,int y0,int x1,int y1){
-    // Match the VGA driver's drawLine rasterization, including tie-breaking.
+    //match the VGA driver's drawLine rasterization, including tie-breaking.
     bool steep=abs(y1-y0)>abs(x1-x0);
     if(steep){int t=x0;x0=y0;y0=t;t=x1;x1=y1;y1=t;}
     if(x0>x1){int t=x0;x0=x1;x1=t;t=y0;y0=y1;y1=t;}
@@ -96,11 +97,13 @@ static void update_ball_rect(Rect r,Rect next,const BowlBallSprite *ball,unsigne
         for(int x=r.x;x<r.x+r.w;x++)if(!on_deck(x,y)&&pixel(x,y)!=row[x-r.x])drawPixel(x,y,row[x-r.x]);
     }
 }
+//capture the pin-deck background before animated pins and ball are composited over it.
 void bowling_cache_deck(void){
     animation_claim(ANIMATION_BOWLING);
     valid=false;
     for(int y=0;y<DECK_H;y++)for(int x=0;x<DECK_W;x++)pack(deck,y*DECK_W+x,pixel(DECK_X+x,DECK_Y+y));
 }
+//save the pixels beneath the initial ball so its old position can later be restored.
 void bowling_cache_ball(const BowlBallSprite *ball,const BowlPinSprite pins[10],unsigned last,unsigned standing){
     previous_ball=ball_rect(ball);under_index=0;
     if(previous_ball.w*previous_ball.h>2*BALL_BYTES)return;
@@ -108,6 +111,7 @@ void bowling_cache_ball(const BowlBallSprite *ball,const BowlPinSprite pins[10],
         pack(under[0],y*previous_ball.w+x,pixel(previous_ball.x+x,previous_ball.y+y));
     memcpy(previous_pins,pins,sizeof(previous_pins));previous_last=last;previous_standing=standing;valid=true;
 }
+//update the ball, pin deck, and trail patches; request a full redraw when the cache is unsuitable.
 bool bowling_update_sprites(const AppState *d,const BowlBallSprite *ball,const BowlPinSprite pins[10],
                            unsigned last,unsigned standing,void (*overview)(unsigned)){
     Rect next=ball_rect(ball);

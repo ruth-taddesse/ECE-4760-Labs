@@ -1,3 +1,4 @@
+//reduce corrected imu samples to features, then estimate throw category, power, and hook.
 #include "bowling.h"
 #include <math.h>
 #include <string.h>
@@ -5,10 +6,12 @@
 #include "trained_model.h"
 const char *bowl_labels[5]={"Straight slow","Straight normal","Straight fast","Hook left","Hook right"};
 static float clamp(float v,float lo,float hi) { return fmaxf(lo,fminf(hi,v)); }
+//reset accumulators and initialize extrema so the first sample sets valid minimum/maximum values.
 void bowl_features_reset(BowlFeatures *f) {
     memset(f,0,sizeof(*f));
     for(int j=0;j<3;j++){ f->low[j]=FLT_MAX; f->high[j]=-FLT_MAX; }
 }
+//accumulate peak acceleration, gyro extremes, gyro integrals, and average-acceleration sums.
 void bowl_features_add(BowlFeatures *f,const float a[3],const float g[3],float t) {
     f->peak=fmaxf(f->peak,sqrtf(a[0]*a[0]+a[1]*a[1]+a[2]*a[2]));
     for(int j=0;j<3;j++) {
@@ -18,6 +21,7 @@ void bowl_features_add(BowlFeatures *f,const float a[3],const float g[3],float t
     }
     f->previous_t=t;f->count++;
 }
+//reject short or inactive captures, normalize features, and compare them with trained class centers.
 bool bowl_classify(const BowlFeatures *f,BowlThrow *r) {
     if(f->count<20) return false;
     float activity=0;
@@ -38,13 +42,13 @@ bool bowl_classify(const BowlFeatures *f,BowlThrow *r) {
     }
     float w[5],total=0;
     for(int c=0;c<5;c++){w[c]=expf(-(d[c]-best)/0.35f);total+=w[c];}
-    // Similarity weights, not calibrated probabilities. Straight classes contribute zero hook.
+    //similarity weights, not calibrated probabilities. Straight classes contribute zero hook.
     r->certainty=w[r->label]/total;
     float hook=(w[4]-w[3])/total;
     r->hook=fabsf(hook)<0.12f ? 0 : copysignf((fabsf(hook)-0.12f)/0.88f,hook);
     r->power=clamp((f->peak-POWER_SLOW)/(POWER_FAST-POWER_SLOW),0,1);
 #ifdef WIRELESS_TARGET_MODEL
-    // Three nearby accepted gestures estimate user-reviewed power and hook.
+    //three nearby accepted gestures estimate user-reviewed power and hook.
     float best_d[3]={FLT_MAX,FLT_MAX,FLT_MAX};int nearest[3]={0,0,0};
     for(int i=0;i<TRAINING_TRIALS;i++){
         float distance=0;

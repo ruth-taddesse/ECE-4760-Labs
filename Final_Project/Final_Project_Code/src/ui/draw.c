@@ -1,3 +1,4 @@
+//common text, shapes, and button drawing keep the screens visually consistent.
 #include "draw.h"
 #include <math.h>
 
@@ -42,7 +43,7 @@ void ui_ellipse(int x,int y,int rx,int ry,char color){
         int dx=(int)lroundf(rx*sqrtf(fmaxf(0,1-n)));
         drawPixel(x-dx,y+dy,color);drawPixel(x+dx,y+dy,color);
     }
-    // Sampling both axes keeps wide, shallow ellipses continuous at the rim.
+    //sampling both axes keeps wide, shallow ellipses continuous at the rim.
     for(int dx=-rx;dx<=rx;dx++){
         float n=(float)(dx*dx)/(float)(rx*rx);
         int dy=(int)lroundf(ry*sqrtf(fmaxf(0,1-n)));

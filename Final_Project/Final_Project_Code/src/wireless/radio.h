@@ -1,3 +1,4 @@
+//transport interface hides wifi setup, udp delivery, peer discovery, and diagnostics from game logic.
 #ifndef SPORTS_RADIO_H
 #define SPORTS_RADIO_H
 #include "wireless/wire.h"

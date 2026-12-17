@@ -1,9 +1,11 @@
+//track standing pins and ten-frame scoring, including delayed strike/spare bonuses.
 #include "bowling.h"
 #include <string.h>
 
 static unsigned pin_count(unsigned mask) {
     unsigned n=0;for(;mask;mask>>=1)n+=mask&1u;return n;
 }
+//clear the scorecard and restore all pins; -1 marks rolls or cumulative scores not yet known.
 void bowl_game_reset(BowlGame *g) {
     memset(g,0,sizeof(*g));
     for(int f=0;f<10;f++){
@@ -12,6 +14,7 @@ void bowl_game_reset(BowlGame *g) {
     }
     g->standing=BOWL_FULL_RACK;g->initialized=true;
 }
+//flatten recorded rolls so strike and spare bonuses can use later throws across frame boundaries.
 static void game_score(BowlGame *g) {
     int flat[21],n=0,cursor=0,total=0;
     for(int f=0;f<10;f++)for(int b=0;b<3;b++)
@@ -35,6 +38,7 @@ static void game_score(BowlGame *g) {
     }
     g->total=(unsigned)total;
 }
+//accept only currently standing pins, advance the frame, and grant tenth-frame bonus rolls when earned.
 bool bowl_game_record(BowlGame *g,unsigned knocked) {
     if(!g->initialized||g->over||(knocked&~g->standing))return false;
     unsigned f=g->frame,b=g->ball,count=pin_count(knocked);
