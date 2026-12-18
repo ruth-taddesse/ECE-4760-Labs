@@ -102,8 +102,9 @@ footer p { margin: 0; }
 }
 .report-body { max-width: 900px; }
 .report-section h3 { margin-top: 1.6rem; }
-.video-frame { aspect-ratio: 16 / 9; background: #102552; margin-top: 24px; }
-.video-frame iframe { width: 100%; height: 100%; border: 0; }
+.demo-video { max-width: 640px; margin-block: 26px; }
+.video-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #111; }
+.video-frame iframe { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border: 0; }
 .media-slot { border: 2px dashed #879dc2; padding: 24px; background: #f3f7ff; }
 .media-slot span { font: bold 13px Arial, sans-serif; letter-spacing: .08em; color: #405a83; }
 .media-slot h3 { margin-top: 10px; }
@@ -122,3 +123,8 @@ details { border-bottom: 1px solid var(--line); padding: 12px 0; }
 summary { cursor: pointer; overflow-wrap: anywhere; }
 .system-node span, .game-grid figcaption, .hardware-pair p, .hardware-pair li { font-size: 14px; }
 @media print { .video-frame { display: none; } .table-scroll { overflow: visible; } }
+
+.project-photo img { image-rendering: auto; }
+.photo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.photo-grid figure { margin-block: 26px; }
+@media (max-width: 600px) { .photo-grid { grid-template-columns: 1fr; gap: 0; } }

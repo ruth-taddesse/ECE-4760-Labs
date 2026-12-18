@@ -1,30 +1,18 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Completion checklist | Pico Sports</title><link rel="stylesheet" href="styles.css"><main class="wrap"><p><a href="index.html">Back to report</a></p><h1>Completion checklist</h1><p>Handoff for Ruth: finish the items below before submitting. Edit <code>report/index.html</code>, not the generated copy in <code>build_report</code>. Add assets to <code>report</code>, then rebuild the package.</p>
-<h2>Already completed and confirmed</h2><ul>
-<li>[x] Required report sections, equations, software details, development history, and AI-use discussion.</li>
-<li>[x] Data collection and model-training walkthrough, tuning screenshot, parameter explanations, and IMU aiming limitations.</li>
-<li>[x] High-level system, hardware, throw-lifecycle, and audio diagrams with editable XML.</li>
-<li>[x] Audio component values and power/wiring verified by the team; grounded LDAC fix explained.</li>
-<li>[x] Hotspot and antenna orientation improvement described as observed, without invented performance measurements.</li>
-<li>[x] Team confirms no NDA was signed to obtain sample parts.</li>
-<li>[x] Names, netIDs, contributions, both exact publication permissions, and final YouTube demo.</li>
-<li>[x] Proposal budget included as the original $64 estimate, not actual spending.</li>
-<li>[x] Scope-photo and new timing-measurement requests removed; internal regression-results discussion removed.</li></ul>
-<h2>1. Complete the remaining report content</h2><ol>
-<li><strong>Complete-system photograph:</strong> replace PHOTO TO ADD in the introduction. Show both Pico Ws, handheld IMU/joystick/red button, VGA display, DAC/audio connections, and power. Use an overview plus a close-up if labels would otherwise be unreadable. Add a descriptive caption and alt text; avoid visible hotspot passwords.</li>
-<li><strong>Final play-session results:</strong> replace DEMO RESULTS TO ADD in Results. Identify which games were played, how many players actually participated, whether turn switching/scoring worked, and any recurring control or capture problems. Distinguish the supported five-player maximum from the number actually tested. Include counts only if recorded; a factual qualitative account is acceptable.</li>
-<li><strong>Usability:</strong> explain whether a new user understood calibration, joystick navigation, holding/releasing the red button, and aiming. Mention instructions needed, grip sensitivity, and what remained confusing. If only the team tried it, say so rather than implying an external user study.</li>
-<li><strong>Observed execution performance:</strong> add a short account of noticeable throw-to-animation delay, menu response, animation smoothness, and any flicker/tearing while graphics, Wi-Fi, and audio ran together. Describe what was seen; do not convert configured rates into measured performance. Hotspot reliability is already covered.</li>
-<li><strong>Physical safety:</strong> check the final assembly against the safety paragraph. State which enclosure, wrist-retention, strain-relief, and power protections were actually present; do not imply proposed protections were built.</li></ol>
-<h2>2. Review attribution and factual consistency</h2><ol>
-<li>Review music/effect credits and permitted use, including audio audible in the demo. Publication permission from the team does not establish third-party audio rights. Keep the stated limitations if permissions are unknown.</li>
-<li>Check both members' contribution descriptions and borrowed-code references for omissions. NDA confirmation and publication permissions are complete.</li>
-<li>Keep the cost table labeled as the proposal estimate. Vendors are not supplied by the proposal. Add final purchases only if known; do not relabel Pico 2 W proposal prices as actual Pico W receipts.</li>
-<li>Search for PHOTO TO ADD, DEMO RESULTS TO ADD, placeholder, and incomplete. Resolve outstanding placeholders and proofread captions, units, pin numbers, and image provenance. Keep legitimate limitations rather than deleting them to imply measurements exist.</li></ol>
-<h2>3. Package and test the final submission</h2><ol>
-<li>Use alphanumeric/underscore asset basenames with normal extensions, for example system_photo.jpg. Keep filename case identical to links. Resize large photos before adding them. Use YouTube embeds for extra video; do not include video files.</li>
-<li>After editing diagram XML in draw.io, export the corresponding SVG to the same report filename; the website does not render XML automatically.</li>
-<li>Run <code>&amp; ./.venv/Scripts/python.exe tools/package_report.py</code> from the project directory. This rebuilds source listings, checks local links, and updates <code>build_report/kab472_ryt5.zip</code>.</li>
-<li>Extract the ZIP on Ruth's computer and open kab472_ryt5/index.html. Check images, readable diagrams, navigation, source downloads, and YouTube playback with Internet access. Test another browser or operating system if available. This cross-computer visual check has not yet been completed.</li>
-<li>Confirm one top-level kab472_ryt5 folder, no hidden Git files, no private Wi-Fi credentials, and no video binaries. Use the newly rebuilt ZIP, not an older copy.</li>
-<li>Upload the final ZIP to Hunter's Cornell Box submission link and confirm the upload succeeded. No upload has been performed by the assistant.</li></ol>
-<p>No new scope captures or quantitative timing/range experiments are required by this handoff. Existing observations and configuration values must remain clearly distinguished.</p></main></html>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Completion checklist | Pico Sports</title><link rel="stylesheet" href="styles.css"><main class="wrap"><p><a href="index.html">Back to report</a></p><h1>Completion checklist</h1><p>Edit <code>report/index.html</code> and add assets to <code>report</code>, then rebuild the package.</p>
+<h2>Completed</h2><ul>
+<li>Required report sections, equations, development history, AI-use discussion, training workflow, and tuning explanations.</li>
+<li>System, hardware, throw-lifecycle, and audio diagrams with editable XML.</li>
+<li>Setup and controller photographs, team names, contributions, publication permissions, and demo video.</li>
+<li>Final play-session results: all three games played; scoring worked; two-player bowling and turn switching tested.</li>
+<li>Professor’s demo experience, no noticeable response delay, and battery-powered breadboard controller with taped components and wiring.</li>
+<li>Proposal budget retained as the original estimate.</li></ul>
+<h2>Remaining review</h2><ul>
+<li>Review music/effect attribution and permitted use, including audio in the demo. Unverified rights remain noted in the report.</li>
+<li>Check both members’ contributions and borrowed-code references for omissions.</li>
+<li>The ground-station photograph includes an additional Pico 2. Its role is not established by the current source, which builds both game targets for Pico W. Confirm its role if a functional description is needed.</li>
+<li>Check the rebuilt ZIP in a browser on Ruth’s computer: photographs, diagrams, navigation, source downloads, and YouTube playback. Test another browser or operating system if available.</li></ul>
+<h2>Package and submit</h2><ol>
+<li>Run <code>python3 tools/package_report.py</code> on macOS, or <code>&amp; ./.venv/Scripts/python.exe tools/package_report.py</code> on Windows.</li>
+<li>Extract <code>build_report/kab472_ryt5.zip</code> and open <code>kab472_ryt5/index.html</code>. Preview through a local HTTP server to check the embedded YouTube player.</li>
+<li>Check for one top-level <code>kab472_ryt5</code> folder, matching filename case, and no private credentials, hidden Git files, or video binaries.</li>
+<li>Upload the newly rebuilt ZIP to the course’s Cornell Box submission link and confirm success.</li></ol></main></html>
