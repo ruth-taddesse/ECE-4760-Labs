@@ -13325,7 +13325,7 @@ def main():
     (REPORT/&#x27;completion_checklist.html&#x27;).write_text(page(&#x27;Completion checklist&#x27;,checklist),encoding=&#x27;utf-8&#x27;)
     # Rebuild only our named output folder; leave unrelated workspace files alone.
     OUT.mkdir(parents=True,exist_ok=True)
-    assets=[p for p in REPORT.iterdir() if p.is_file() and p.suffix.lower() in {&#x27;.html&#x27;,&#x27;.css&#x27;,&#x27;.js&#x27;,&#x27;.png&#x27;,&#x27;.jpg&#x27;,&#x27;.jpeg&#x27;,&#x27;.svg&#x27;,&#x27;.ttf&#x27;,&#x27;.txt&#x27;,&#x27;.json&#x27;,&#x27;.xml&#x27;} and p.name not in {&#x27;report_content.html&#x27;,&#x27;test_results.json&#x27;}]
+    assets=[p for p in REPORT.iterdir() if p.is_file() and p.suffix.lower() in {&#x27;.html&#x27;,&#x27;.css&#x27;,&#x27;.js&#x27;,&#x27;.png&#x27;,&#x27;.jpg&#x27;,&#x27;.jpeg&#x27;,&#x27;.svg&#x27;,&#x27;.ttf&#x27;,&#x27;.txt&#x27;,&#x27;.json&#x27;,&#x27;.xml&#x27;} and p.name not in {&#x27;report_content.html&#x27;,&#x27;test_results.json&#x27;,&#x27;completion_checklist.html&#x27;,&#x27;demo_thumbnail.jpg&#x27;}]
     names={p.name for p in assets}
     for old in OUT.iterdir():
         if old.is_file() and old.name not in names:old.unlink()

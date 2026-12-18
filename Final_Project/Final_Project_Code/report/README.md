@@ -1,36 +1,63 @@
 # Pico Sports final report
 
-Edit index.html for content and styles.css for appearance. Open index.html directly;
-no server or build is needed. Ruth's font, color scheme, and game previews are retained.
-report_content.html is a drafting fragment, not a runtime dependency or submission asset.
-Edit index.html going forward.
+Edit `index.html` for content and `styles.css` for appearance. Add assets directly
+in `report/`; the submission uses a flat directory with relative local links.
+Use alphanumeric/underscore basenames with normal extensions and matching case.
+The report uses the bundled VT323 font and needs no build step to read.
 
-The final demo is embedded from YouTube. Do not include video files. Replace labeled
-media placeholders with actual photos, traces, measurements, and the final analog audio
-schematic. Existing gameplay PNGs are desktop previews, not hardware photographs.
+## Preview
 
-Both publication permissions and team contributions are confirmed. Hotspot improvement
-and grounding LDAC as the audio fix are team-confirmed. The December 17 regression
-snapshot is 71 passed out of 77, with six failures; do not substitute older all-pass claims.
+Open `index.html` directly for text and images. For the YouTube embed, preview
+through HTTP from the project directory:
+
+```sh
+python3 -m http.server 8765 --bind 127.0.0.1 --directory report
+```
+
+Open http://127.0.0.1:8765/. YouTube and external references need Internet access.
+The page also links directly to the video.
 
 ## Package
 
-From the original project directory:
+From the project directory on macOS:
 
-    & ./.venv/Scripts/python.exe tools/package_report.py
+```sh
+python3 tools/package_report.py
+```
 
-Outputs:
+On Windows:
 
-- build_report/kab472_ryt5/index.html
-- build_report/kab472_ryt5.zip
+```powershell
+& ./.venv/Scripts/python.exe tools/package_report.py
+```
 
-The script refreshes sanitized source listings and checks links, anchors, filename case,
-and excluded-file rules. The ZIP has one top-level kab472_ryt5 directory and no hidden
-Git files, private hotspot header, video files, or audio binaries. Source notices remain
-in the text listings. It is a report/source snapshot, not an SDK/build distribution.
+The script regenerates sanitized, commented source listings and produces:
 
-See completion_checklist.html for remaining photos, observed responsiveness/usability,
-final play-session summary, rights review, and a teammate cross-computer check. External
-references and YouTube need Internet access. Browser visual inspection was unavailable
-in the assistant environment; local HTTP delivery and static links were checked.
-No Box upload or teammate transmission has been performed.
+- `build_report/kab472_ryt5/index.html`
+- `build_report/kab472_ryt5.zip`
+
+It checks local links, anchors, filename case, and CSS assets. The ZIP contains
+one `kab472_ryt5` directory. Git metadata, private hotspot configuration, audio
+binaries, and video files are excluded. The internal completion checklist,
+drafting fragment, regression snapshot, and unused video thumbnail are also
+excluded. Original code and font license notices remain in the package.
+
+Photographs are resized to at most 1600 pixels on the longest edge. The report
+includes the team's confirmed gameplay observations and publication permissions.
+Unverified audio rights remain identified in the intellectual-property section.
+`completion_checklist.html` is a local handoff document, not part of the website
+submitted for hosting.
+
+## Final submission
+
+Follow the Canvas final-webpage assignment and the course report instructions:
+https://vanhunteradams.com/Pico/CourseMaterials/Final_Project.html
+
+1. Rebuild the ZIP after the final edit.
+2. Extract it on your partner's computer. Check pictures, diagrams, navigation,
+   source listings, and YouTube playback. Check another browser/OS if available.
+3. Upload the ZIP itself, not a hosted-site link, to the assignment's Box folder:
+   https://cornell.box.com/s/3zlivpgjd2smgi7ztul3x3c8o8otamvg
+4. Confirm that the upload succeeded.
+
+The script's structural checks do not replace the cross-computer visual check.

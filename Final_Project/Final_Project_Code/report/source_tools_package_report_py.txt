@@ -58,7 +58,7 @@ def main():
     (REPORT/'completion_checklist.html').write_text(page('Completion checklist',checklist),encoding='utf-8')
     # Rebuild only our named output folder; leave unrelated workspace files alone.
     OUT.mkdir(parents=True,exist_ok=True)
-    assets=[p for p in REPORT.iterdir() if p.is_file() and p.suffix.lower() in {'.html','.css','.js','.png','.jpg','.jpeg','.svg','.ttf','.txt','.json','.xml'} and p.name not in {'report_content.html','test_results.json'}]
+    assets=[p for p in REPORT.iterdir() if p.is_file() and p.suffix.lower() in {'.html','.css','.js','.png','.jpg','.jpeg','.svg','.ttf','.txt','.json','.xml'} and p.name not in {'report_content.html','test_results.json','completion_checklist.html','demo_thumbnail.jpg'}]
     names={p.name for p in assets}
     for old in OUT.iterdir():
         if old.is_file() and old.name not in names:old.unlink()
