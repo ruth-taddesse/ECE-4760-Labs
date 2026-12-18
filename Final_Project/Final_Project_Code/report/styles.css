@@ -128,3 +128,7 @@ summary { cursor: pointer; overflow-wrap: anywhere; }
 .photo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .photo-grid figure { margin-block: 26px; }
 @media (max-width: 600px) { .photo-grid { grid-template-columns: 1fr; gap: 0; } }
+
+.projectile-equations { font-family: Georgia, "Times New Roman", serif; font-size: 20px; line-height: 2; }
+.projectile-equations sub { font-size: 0.7em; }
+.end-note { padding: 34px 0 44px; text-align: center; color: var(--blue); font: 26px/1.4 "VT323", monospace; }

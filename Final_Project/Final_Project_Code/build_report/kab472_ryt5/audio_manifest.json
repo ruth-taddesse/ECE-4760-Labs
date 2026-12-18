@@ -6,7 +6,8 @@
     "samples": 1800272,
     "seconds": 144.02176,
     "bytes": 900136,
-    "codec": "IMA ADPCM low nibble first; initial predictor=0,index=0"
+    "codec": "IMA ADPCM low nibble first; initial predictor=0,index=0",
+    "source_platform": "YouTube"
   },
   "pins": {
     "source": "bowling sound effect.mp3",
@@ -15,7 +16,8 @@
     "samples": 33379,
     "seconds": 2.67032,
     "bytes": 16690,
-    "codec": "IMA ADPCM low nibble first; initial predictor=0,index=0"
+    "codec": "IMA ADPCM low nibble first; initial predictor=0,index=0",
+    "source_platform": "YouTube"
   },
   "strike": {
     "source": "wii sports bowling strike.mp3",
@@ -24,7 +26,8 @@
     "samples": 66322,
     "seconds": 5.30576,
     "bytes": 33161,
-    "codec": "IMA ADPCM low nibble first; initial predictor=0,index=0"
+    "codec": "IMA ADPCM low nibble first; initial predictor=0,index=0",
+    "source_platform": "YouTube"
   },
   "basketball_rim": {
     "source": "basketball - rim.mp3",
@@ -34,7 +37,8 @@
     "seconds": 1.82024,
     "bytes": 11377,
     "codec": "IMA ADPCM low nibble first; initial predictor=0,index=0",
-    "trim_start_seconds": 2.58
+    "trim_start_seconds": 2.58,
+    "source_platform": "YouTube"
   },
   "basketball_swish": {
     "source": "basketball - swish.mp3",
@@ -43,7 +47,8 @@
     "samples": 17250,
     "seconds": 1.38,
     "bytes": 8625,
-    "codec": "IMA ADPCM low nibble first; initial predictor=0,index=0"
+    "codec": "IMA ADPCM low nibble first; initial predictor=0,index=0",
+    "source_platform": "YouTube"
   },
   "cup_pong_success": {
     "source": "cup pong - success.mp3",
@@ -52,7 +57,8 @@
     "samples": 8375,
     "seconds": 0.67,
     "bytes": 4188,
-    "codec": "IMA ADPCM low nibble first; initial predictor=0,index=0"
+    "codec": "IMA ADPCM low nibble first; initial predictor=0,index=0",
+    "source_platform": "YouTube"
   },
   "yeet": {
     "source": "yeet.mp3",
@@ -61,6 +67,7 @@
     "samples": 50359,
     "seconds": 4.02872,
     "bytes": 25180,
-    "codec": "IMA ADPCM low nibble first; initial predictor=0,index=0"
+    "codec": "IMA ADPCM low nibble first; initial predictor=0,index=0",
+    "source_platform": "YouTube"
   }
 }
